@@ -1,0 +1,108 @@
+<title>Bill Compare</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--line:#d5d9e0;--fg:#1a2230;--muted:#5b6676;--accent:#1f4e8c;--accent-fg:#fff;
+  --del-bg:#fbd9d9;--del-fg:#7a1212;--ins-bg:#d3efd9;--ins-fg:#0f5a26;--mov:#7a4f00;--mov-bg:#fbeccb;--hatch:#eceef2;--warn-bg:#fff4d6;--warn-line:#e2b93b;--err:#a11;--flash:#ffe38a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15181d;--panel:#1e232b;--line:#343b46;--fg:#e6e9ef;--muted:#99a3b3;--accent:#6ea2e8;--accent-fg:#0d1624;
+  --del-bg:#5a2424;--del-fg:#ffd2d2;--ins-bg:#1f4a2e;--ins-fg:#c9f2d4;--mov:#f0cd7a;--mov-bg:#4a3b14;--hatch:#262c35;--warn-bg:#3a3213;--warn-line:#8a7424;--err:#ff8c8c;--flash:#7a6618}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.app{max-width:1500px;margin:0 auto;padding:0 16px 24px}
+.top{padding:18px 0 10px}.top h1{margin:0;font-size:22px}.sub{color:var(--muted);font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.loaders{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.slot{background:var(--panel);border:2px dashed var(--line);border-radius:10px;padding:12px 14px;min-height:112px;display:flex;flex-direction:column;gap:6px}
+.slot.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.slot.filled{border-style:solid}
+.slot h2{margin:0;font-size:15px}.slot h2 em{font-style:normal;color:var(--muted);font-weight:400}
+.slot .drop{color:var(--muted);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.slot.filled .drop{display:none}
+.pick{background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:6px 12px}
+.dname{font-weight:600}.dmeta{color:var(--muted);font-size:13px;word-break:break-all}
+.info.err{color:var(--err)}
+.link{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;font-size:13px;margin-top:2px;align-self:flex-start}
+#swap{align-self:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+#swap:disabled{opacity:.45;cursor:default}
+#warn{margin:10px 0 0;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:6px 12px}
+#warn p{margin:4px 0;font-size:14px}
+#hint{margin:18px 2px;color:var(--muted)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);margin-top:12px;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line)}
+#stats{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;flex:1 1 320px}
+.total{font-weight:700}
+.stat{font-size:13px;padding:1px 8px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.stat.rep{background:var(--mov-bg)}.stat.ins{background:var(--ins-bg)}.stat.del{background:var(--del-bg)}.stat.mov,.stat.ren{background:var(--hatch)}
+.ctl{display:flex;gap:8px;align-items:center;font-size:13px}
+.ctl button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+.legend{font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:12px;align-items:start}
+.work[hidden]{display:none}
+.row{margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.cell{padding:8px 12px;min-width:0}.cell.old{border-right:1px solid var(--line)}
+.chead{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-bottom:4px;font-size:12px}
+.ctitle{font-weight:700;font-size:13px}.cloc{color:var(--muted)}
+.badge{border-radius:9px;padding:0 7px;font-size:11px;font-weight:600}
+.badge.ren,.badge.mov,.badge.rep{background:var(--mov-bg);color:var(--mov)}.badge.add{background:var(--ins-bg);color:var(--ins-fg)}.badge.del{background:var(--del-bg);color:var(--del-fg)}
+.body p{margin:0 0 .55em;font:13px/1.65 ui-monospace,"Liberation Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.body p:last-child{margin-bottom:0}
+.body .b{font-weight:700}.body .u{text-decoration:underline}.body .src{text-decoration:line-through;color:var(--muted)}
+mark{color:inherit;border-radius:3px;padding:1px 0}
+mark.del{background:var(--del-bg);color:var(--del-fg)}mark.ins{background:var(--ins-bg);color:var(--ins-fg)}
+mark.hot,.pil.hot,.gap.hot{outline:2px solid var(--accent)}
+.pil{display:inline-block;font:700 12px/1 sans-serif;border-radius:3px;padding:2px 4px;margin-right:6px;vertical-align:1px}
+.pil.ins{background:var(--ins-bg);color:var(--ins-fg)}.pil.del{background:var(--del-bg);color:var(--del-fg)}
+.gap{display:inline-block;width:3px;height:1.1em;vertical-align:-2px;margin:0 1px;border-radius:2px}
+.gap.ins{background:#2e9b52}.gap.del{background:#d33}
+.flash{animation:fl 1.6s ease-out}
+@keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--flash);background-color:var(--flash)}100%{box-shadow:0 0 0 4px transparent}}
+.cell.empty{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;min-height:50px}
+.row.added .cell.new,.row.removed .cell.old{box-shadow:inset 4px 0 0 var(--ins-fg)}
+.row.removed .cell.old{box-shadow:inset 4px 0 0 var(--del-fg)}
+.stubline{font-size:13px;color:var(--mov);background:var(--mov-bg);border-radius:6px;padding:4px 10px}
+.unch{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;color:var(--muted)}
+.unch .ctitle{color:var(--fg)}.caret{width:10px}
+.row.same .grid{display:none;margin-top:4px}
+.row.same.open .grid,#rows.all-open .row.same .grid{display:grid}
+.row.same.open .caret::before,#rows.all-open .caret::before{content:"\25be"}
+.row.same .caret{font-size:0}.row.same .caret::before{content:"\25b8";font-size:14px}
+aside{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+aside h2{margin:0;padding:10px 12px;font-size:14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.chg{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 12px;font-size:13px}
+.chg:hover{background:var(--hatch)}.chg.cur{background:var(--mov-bg)}
+.chg .ck{display:block;font-weight:700}.chg .cd{display:block;color:var(--muted);overflow-wrap:anywhere}.chg .cw{display:block;font-size:11px;color:var(--muted)}
+.chg.add .ck,.chg.insert .ck{color:var(--ins-fg)}.chg.del .ck,.chg.delete .ck{color:var(--del-fg)}.chg.replace .ck{color:var(--mov)}
+.none{padding:10px 12px;margin:0;color:var(--muted)}
+footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
+@media (max-width:900px){.work{grid-template-columns:1fr}aside{position:static;max-height:300px;order:-1}.loaders{grid-template-columns:1fr}#swap{justify-self:start}}
+@media (max-width:700px){.grid{grid-template-columns:1fr}.cell.old{border-right:0;border-bottom:1px solid var(--line)}.bar{position:static}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <h1>Bill Compare</h1>
+    <span class="sub">Add two drafts of the same bill. Differences are flagged word by word, with sections matched by their content.</span>
+  </header>
+  <div class="loaders">
+    <div class="slot" id="slot_old"><h2>Original <em>(old)</em></h2>
+      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
+      <input type="file" accept="application/pdf,.pdf" hidden></div>
+    <button id="swap" title="Swap old and new">&#8644; Swap</button>
+    <div class="slot" id="slot_new"><h2>Revised <em>(new)</em></h2>
+      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
+      <input type="file" accept="application/pdf,.pdf" hidden></div>
+  </div>
+  <div id="warn" hidden></div>
+  <p id="hint"></p>
+  <div class="bar" id="bar" hidden>
+    <div id="stats"></div>
+    <div class="legend"><mark class="del">deleted</mark><mark class="ins">inserted</mark><span><span class="pil ins">&para;</span>paragraph break</span><span><s>struck</s> in the draft itself</span></div>
+    <div class="ctl"><button id="prev" title="Previous change (k)">&#9650; Prev</button><button id="next" title="Next change (j)">Next &#9660;</button>
+      <label><input type="checkbox" id="showAll"> Show unchanged sections</label></div>
+  </div>
+  <main class="work" id="work" hidden>
+    <div id="rows"></div>
+    <aside aria-label="Changes"><h2>Changes</h2><div id="chgList"></div></aside>
+  </main>
+  <footer>Your PDFs and edits stay in this browser; nothing is uploaded.<span id="ver"></span></footer>
+</div>

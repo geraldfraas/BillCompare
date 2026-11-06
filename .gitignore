@@ -1,0 +1,11 @@
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
+node_modules/
+.env
+*.tmp
+*.bak
+# Bill PDFs used for testing: do not commit
+/local-documents/
+*.pdf

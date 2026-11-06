@@ -1,0 +1,946 @@
+<title>Bill Compare</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--line:#d5d9e0;--fg:#1a2230;--muted:#5b6676;--accent:#1f4e8c;--accent-fg:#fff;
+  --del-bg:#fbd9d9;--del-fg:#7a1212;--ins-bg:#d3efd9;--ins-fg:#0f5a26;--mov:#7a4f00;--mov-bg:#fbeccb;--hatch:#eceef2;--warn-bg:#fff4d6;--warn-line:#e2b93b;--err:#a11;--flash:#ffe38a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15181d;--panel:#1e232b;--line:#343b46;--fg:#e6e9ef;--muted:#99a3b3;--accent:#6ea2e8;--accent-fg:#0d1624;
+  --del-bg:#5a2424;--del-fg:#ffd2d2;--ins-bg:#1f4a2e;--ins-fg:#c9f2d4;--mov:#f0cd7a;--mov-bg:#4a3b14;--hatch:#262c35;--warn-bg:#3a3213;--warn-line:#8a7424;--err:#ff8c8c;--flash:#7a6618}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.app{max-width:1500px;margin:0 auto;padding:0 16px 24px}
+.top{padding:18px 0 10px}.top h1{margin:0;font-size:22px}.sub{color:var(--muted);font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.loaders{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.slot{background:var(--panel);border:2px dashed var(--line);border-radius:10px;padding:12px 14px;min-height:112px;display:flex;flex-direction:column;gap:6px}
+.slot.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.slot.filled{border-style:solid}
+.slot h2{margin:0;font-size:15px}.slot h2 em{font-style:normal;color:var(--muted);font-weight:400}
+.slot .drop{color:var(--muted);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.slot.filled .drop{display:none}
+.pick{background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:6px 12px}
+.dname{font-weight:600}.dmeta{color:var(--muted);font-size:13px;word-break:break-all}
+.info.err{color:var(--err)}
+.link{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;font-size:13px;margin-top:2px;align-self:flex-start}
+#swap{align-self:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+#swap:disabled{opacity:.45;cursor:default}
+#warn{margin:10px 0 0;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:6px 12px}
+#warn p{margin:4px 0;font-size:14px}
+#hint{margin:18px 2px;color:var(--muted)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);margin-top:12px;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line)}
+#stats{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;flex:1 1 320px}
+.total{font-weight:700}
+.stat{font-size:13px;padding:1px 8px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.stat.rep{background:var(--mov-bg)}.stat.ins{background:var(--ins-bg)}.stat.del{background:var(--del-bg)}.stat.mov,.stat.ren{background:var(--hatch)}
+.ctl{display:flex;gap:8px;align-items:center;font-size:13px}
+.ctl button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+.legend{font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:12px;align-items:start}
+.work[hidden]{display:none}
+.row{margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.cell{padding:8px 12px;min-width:0}.cell.old{border-right:1px solid var(--line)}
+.chead{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-bottom:4px;font-size:12px}
+.ctitle{font-weight:700;font-size:13px}.cloc{color:var(--muted)}
+.badge{border-radius:9px;padding:0 7px;font-size:11px;font-weight:600}
+.badge.ren,.badge.mov,.badge.rep{background:var(--mov-bg);color:var(--mov)}.badge.add{background:var(--ins-bg);color:var(--ins-fg)}.badge.del{background:var(--del-bg);color:var(--del-fg)}
+.body p{margin:0 0 .55em;font:13px/1.65 ui-monospace,"Liberation Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.body p:last-child{margin-bottom:0}
+.body .b{font-weight:700}.body .u{text-decoration:underline}.body .src{text-decoration:line-through;color:var(--muted)}
+mark{color:inherit;border-radius:3px;padding:1px 0}
+mark.del{background:var(--del-bg);color:var(--del-fg)}mark.ins{background:var(--ins-bg);color:var(--ins-fg)}
+mark.hot,.pil.hot,.gap.hot{outline:2px solid var(--accent)}
+.pil{display:inline-block;font:700 12px/1 sans-serif;border-radius:3px;padding:2px 4px;margin-right:6px;vertical-align:1px}
+.pil.ins{background:var(--ins-bg);color:var(--ins-fg)}.pil.del{background:var(--del-bg);color:var(--del-fg)}
+.gap{display:inline-block;width:3px;height:1.1em;vertical-align:-2px;margin:0 1px;border-radius:2px}
+.gap.ins{background:#2e9b52}.gap.del{background:#d33}
+.flash{animation:fl 1.6s ease-out}
+@keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--flash);background-color:var(--flash)}100%{box-shadow:0 0 0 4px transparent}}
+.cell.empty{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;min-height:50px}
+.row.added .cell.new,.row.removed .cell.old{box-shadow:inset 4px 0 0 var(--ins-fg)}
+.row.removed .cell.old{box-shadow:inset 4px 0 0 var(--del-fg)}
+.stubline{font-size:13px;color:var(--mov);background:var(--mov-bg);border-radius:6px;padding:4px 10px}
+.unch{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;color:var(--muted)}
+.unch .ctitle{color:var(--fg)}.caret{width:10px}
+.row.same .grid{display:none;margin-top:4px}
+.row.same.open .grid,#rows.all-open .row.same .grid{display:grid}
+.row.same.open .caret::before,#rows.all-open .caret::before{content:"\25be"}
+.row.same .caret{font-size:0}.row.same .caret::before{content:"\25b8";font-size:14px}
+aside{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+aside h2{margin:0;padding:10px 12px;font-size:14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.chg{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 12px;font-size:13px}
+.chg:hover{background:var(--hatch)}.chg.cur{background:var(--mov-bg)}
+.chg .ck{display:block;font-weight:700}.chg .cd{display:block;color:var(--muted);overflow-wrap:anywhere}.chg .cw{display:block;font-size:11px;color:var(--muted)}
+.chg.add .ck,.chg.insert .ck{color:var(--ins-fg)}.chg.del .ck,.chg.delete .ck{color:var(--del-fg)}.chg.replace .ck{color:var(--mov)}
+.none{padding:10px 12px;margin:0;color:var(--muted)}
+footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
+@media (max-width:900px){.work{grid-template-columns:1fr}aside{position:static;max-height:300px;order:-1}.loaders{grid-template-columns:1fr}#swap{justify-self:start}}
+@media (max-width:700px){.grid{grid-template-columns:1fr}.cell.old{border-right:0;border-bottom:1px solid var(--line)}.bar{position:static}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <h1>Bill Compare</h1>
+    <span class="sub">Add two drafts of the same bill. Differences are flagged word by word, with sections matched by their content.</span>
+  </header>
+  <div class="loaders">
+    <div class="slot" id="slot_old"><h2>Original <em>(old)</em></h2>
+      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
+      <input type="file" accept="application/pdf,.pdf" hidden></div>
+    <button id="swap" title="Swap old and new">&#8644; Swap</button>
+    <div class="slot" id="slot_new"><h2>Revised <em>(new)</em></h2>
+      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
+      <input type="file" accept="application/pdf,.pdf" hidden></div>
+  </div>
+  <div id="warn" hidden></div>
+  <p id="hint"></p>
+  <div class="bar" id="bar" hidden>
+    <div id="stats"></div>
+    <div class="legend"><mark class="del">deleted</mark><mark class="ins">inserted</mark><span><span class="pil ins">&para;</span>paragraph break</span><span><s>struck</s> in the draft itself</span></div>
+    <div class="ctl"><button id="prev" title="Previous change (k)">&#9650; Prev</button><button id="next" title="Next change (j)">Next &#9660;</button>
+      <label><input type="checkbox" id="showAll"> Show unchanged sections</label></div>
+  </div>
+  <main class="work" id="work" hidden>
+    <div id="rows"></div>
+    <aside aria-label="Changes"><h2>Changes</h2><div id="chgList"></div></aside>
+  </main>
+  <footer>Your PDFs and edits stay in this browser; nothing is uploaded.<span id="ver"></span></footer>
+</div>
+<script>
+/* Reused from NERedliner (app.html), unchanged. */
+/* ---------- layout engine ---------- */
+const GLYPH=6, PITCH=22, COLS=73, ICOLS=68, XL=99, XI=127.8, XR=538.2;
+const RED='#c00000';
+const clone=o=>JSON.parse(JSON.stringify(o));
+const isAl=c=>/[A-Za-z0-9]/.test(c||'');
+const isDg=c=>/[0-9]/.test(c||'');
+const same=(a,b)=>!!a.b===!!b.b&&!!a.u===!!b.u&&!!a.s===!!b.s&&!!a.r===!!b.r;
+
+function tokenize(p){
+  const chars=[]; for(const r of p.runs) for(const c of r.t) chars.push({c,b:!!r.b,u:!!r.u,s:!!r.s,r:!!r.r});
+  const toks=[]; let cur=[],gap=[];
+  for(let i=0;i<chars.length;i++){
+    const ch=chars[i];
+    if(ch.c===' '){ if(cur.length){toks.push({gap,cells:cur});cur=[];gap=[];} gap.push(ch); continue;}
+    cur.push(ch);
+    const nx=chars[i+1]&&chars[i+1].c, pv=chars[i-1]&&chars[i-1].c;
+    if(ch.c==='-'&&isAl(pv)&&isAl(nx)&&!(isDg(pv)&&isDg(nx))){toks.push({gap,cells:cur});cur=[];gap=[];}
+  }
+  if(cur.length)toks.push({gap,cells:cur});
+  if(toks.length)toks[0].gap=[];
+  return toks;
+}
+function wrapPara(p){
+  const toks=tokenize(p), lines=[]; if(!toks.length) return lines;
+  const st=p.style||'indent';
+  const colsFor=n=>n===0?(st==='indent'?ICOLS:COLS):(st==='hang'?ICOLS:COLS);
+  const xFor=n=>n===0?(st==='indent'?XI:XL):(st==='hang'?XI:XL);
+  let cur=[],len=0;
+  const flush=last=>{const n=lines.length;lines.push({toks:cur,len,last,cols:colsFor(n),x:xFor(n)});cur=[];len=0;};
+  for(const t of toks){
+    const add=(cur.length?t.gap.length:0)+t.cells.length;
+    if(cur.length&&len+add>colsFor(lines.length)) flush(false);
+    len+=(cur.length?t.gap.length:0)+t.cells.length; cur.push(t);
+  }
+  flush(true);
+  return lines;
+}
+function buildSegs(L){
+  const toks=L.toks, segs=[]; let x=L.x;
+  const nG=toks.slice(1).filter(t=>t.gap.length).length;
+  const extra=(!L.last&&nG>0)?((XR-L.x)-L.len*GLYPH)/nG:0;     // fractional justification, like the drafting software
+  const push=(text,st,w)=>{segs.push({x,text,w,b:!!st.b,u:!!st.u,s:!!st.s,r:!!st.r});x+=w;};
+  toks.forEach((t,i)=>{
+    if(i>0&&t.gap.length){
+      const g=t.gap, all=k=>g.every(c=>c[k]);
+      push(' '.repeat(g.length),{b:all('b'),u:all('u'),s:all('s'),r:all('r')},g.length*GLYPH+extra);
+    }
+    let run=null;
+    for(const c of t.cells){
+      if(run&&same(run,c)) run.text+=c.c; else {if(run)push(run.text,run,run.text.length*GLYPH);run={text:c.c,b:c.b,u:c.u,s:c.s,r:c.r};}
+    }
+    if(run)push(run.text,run,run.text.length*GLYPH);
+  });
+  return segs;
+}
+/* A bill's page 1 is content-driven: it holds as many numbered lines as physically fit (the last line starts at 738.1pt, 23 lines
+   under the bill cover, 27 under an amendment header), and when the enacting clause lands on page 1 the page ends right after it,
+   so Section 1 starts page 2. A long summary that runs onto page 2 has no such break. */
+const ENACT=/^\s*Be it enacted by the people of the State of Nebraska/i;
+const pageOneCap=top=>Math.floor((738.1-top)/PITCH+0.01)+1;
+function layout(m){
+  const all=[]; for(const p of m.paras){
+    const Ls=wrapPara(p), en=ENACT.test(p.runs.map(r=>r.t).join(''));
+    Ls.forEach((L,j)=>all.push({segs:buildSegs(L),x:L.x,enact:en&&j===Ls.length-1}));
+  }
+  const LY=m.layout, pages=[]; let i=0;
+  do{
+    const first=!pages.length, n=first?LY.firstN:LY.perPage, top0=first?LY.firstTop:LY.bodyTop, lines=[];
+    for(let k=0;k<n&&i<all.length;k++,i++){
+      lines.push({num:k+1,top:top0+k*PITCH,x:all[i].x,segs:all[i].segs});
+      if(first&&LY.enactBreak&&all[i].enact){i++;break;}
+    }
+    pages.push({n:pages.length+1,lines});
+  }while(i<all.length);
+  return pages;
+}
+
+/* Reused from NERedliner (app.html), unchanged. */
+const PDFR=(()=>{
+const WSP=new Set([0,9,10,12,13,32]), DELIM='()<>[]{}/%';
+const NUM=/[+-]?(?:\d+\.?\d*|\.\d+)/y, REF=/\s+(\d+)\s+R(?![A-Za-z])/y, OBJ=/(\d+)\s+(\d+)\s+obj/y;
+const latin=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return s;};
+function skip(s,i){for(;;){const c=s.charCodeAt(i);if(c===37){while(i<s.length){const d=s.charCodeAt(i);if(d===10||d===13)break;i++;}}else if(WSP.has(c))i++;else return i;}}
+function parse(s,i,refs){
+  i=skip(s,i); const ch=s[i];
+  if(i>=s.length) throw new Error('unexpected end');
+  if(ch==='/'){let j=i+1;while(j<s.length&&!WSP.has(s.charCodeAt(j))&&!DELIM.includes(s[j]))j++;
+    return [{name:s.slice(i+1,j).replace(/#([0-9a-fA-F]{2})/g,(_,h)=>String.fromCharCode(parseInt(h,16)))},j];}
+  if(ch==='<'&&s[i+1]==='<'){const d={};i+=2;for(;;){i=skip(s,i);if(s[i]==='>'&&s[i+1]==='>'){i+=2;break;}
+    const [k,j]=parse(s,i,refs);const [v,j2]=parse(s,j,refs);d[k.name]=v;i=j2;}return [d,i];}
+  if(ch==='<'){const j=s.indexOf('>',i);let h=s.slice(i+1,j).replace(/\s+/g,'');if(h.length%2)h+='0';
+    const b=new Uint8Array(h.length/2);for(let k=0;k<b.length;k++)b[k]=parseInt(h.substr(2*k,2),16);return [{str:b},j+1];}
+  if(ch==='('){const out=[];let depth=1;i++;
+    while(i<s.length&&depth>0){let c=s[i];
+      if(c==='\\'){const n=s[i+1];i+=2;
+        if(n==='n')out.push(10);else if(n==='r')out.push(13);else if(n==='t')out.push(9);else if(n==='b')out.push(8);else if(n==='f')out.push(12);
+        else if(/[0-7]/.test(n)){let o=n;while(o.length<3&&/[0-7]/.test(s[i])){o+=s[i];i++;}out.push(parseInt(o,8)&255);}
+        else if(n==='\r'){if(s[i]==='\n')i++;}else if(n==='\n'){}else out.push(n.charCodeAt(0));continue;}
+      if(c==='(')depth++;else if(c===')'){depth--;if(!depth){i++;break;}}
+      out.push(c.charCodeAt(0));i++;}
+    return [{str:Uint8Array.from(out)},i];}
+  if(ch==='['){const a=[];i++;for(;;){i=skip(s,i);if(s[i]===']'){i++;break;}const [v,j]=parse(s,i,refs);a.push(v);i=j;}return [a,i];}
+  NUM.lastIndex=i; const m=NUM.exec(s);
+  if(m){let j=i+m[0].length;const n=parseFloat(m[0]);
+    if(refs&&/^\d+$/.test(m[0])){REF.lastIndex=j;const r=REF.exec(s);if(r)return [{ref:parseInt(m[0]),gen:parseInt(r[1])},j+r[0].length];}
+    return [n,j];}
+  let j=i;while(j<s.length&&!WSP.has(s.charCodeAt(j))&&!DELIM.includes(s[j]))j++;
+  if(j===i)j=i+1;
+  const w=s.slice(i,j); return [w==='true'?true:w==='false'?false:w==='null'?null:{kw:w},j];
+}
+async function inflate(u8){
+  if(typeof DecompressionStream==='undefined') throw new Error('This browser cannot unpack PDF streams');
+  const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+function unpredict(d,parms){
+  const pr=parms.Predictor||1; if(pr<10) return d;
+  const cols=parms.Columns||1, bpp=Math.max(1,Math.ceil((parms.Colors||1)*(parms.BitsPerComponent||8)/8)), rb=Math.ceil(cols*(parms.Colors||1)*(parms.BitsPerComponent||8)/8);
+  const rows=Math.floor(d.length/(rb+1)), out=new Uint8Array(rows*rb);
+  for(let r=0;r<rows;r++){const ft=d[r*(rb+1)];
+    for(let c=0;c<rb;c++){const x=d[r*(rb+1)+1+c], a=c>=bpp?out[r*rb+c-bpp]:0, b=r?out[(r-1)*rb+c]:0, cc=(r&&c>=bpp)?out[(r-1)*rb+c-bpp]:0;
+      let v=x; if(ft===1)v=x+a;else if(ft===2)v=x+b;else if(ft===3)v=x+((a+b)>>1);
+      else if(ft===4){const p=a+b-cc,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-cc);v=x+(pa<=pb&&pa<=pc?a:pb<=pc?b:cc);}
+      out[r*rb+c]=v&255;}}
+  return out;
+}
+class Reader{
+  constructor(u8){this.u8=u8;this.s=latin(u8);this.x=new Map();this.cache=new Map();this.trailer=null;this.fonts=new Map();this.os=new Map();}
+  async init(){
+    const s=this.s,k=s.lastIndexOf('startxref'); if(k<0) throw new Error('This does not look like a PDF file');
+    let off=parseInt(s.slice(k+9).trim().split(/\s+/)[0]); const seen=new Set();
+    while(off!=null&&!isNaN(off)&&!seen.has(off)){seen.add(off);off=await this.readXref(off);}
+    if(!this.trailer||!this.trailer.Root) throw new Error('Could not find the PDF catalog');
+  }
+  async readXref(off){
+    const s=this.s; let i=skip(s,off);
+    if(s.startsWith('xref',i)){
+      i+=4;
+      for(;;){i=skip(s,i); if(s.startsWith('trailer',i)){i+=7;break;}
+        const [a,j]=parse(s,i);const [n,j2]=parse(s,j);i=j2;
+        for(let k=0;k<n;k++){i=skip(s,i);const o=parseInt(s.substr(i,10)),t=s[i+17];i+=18;
+          if(t==='n'&&!this.x.has(a+k))this.x.set(a+k,{t:1,o});}}
+      const [d]=parse(s,i,true); if(!this.trailer)this.trailer=d;
+      if(d.XRefStm!=null) await this.readXref(d.XRefStm);
+      return d.Prev;
+    }
+    const r=await this.readAt(off), d=r.dict, data=await this.decode(r);
+    if(!this.trailer)this.trailer=d;
+    const W=d.W, idx=d.Index||[0,d.Size]; let p=0;
+    const rd=n=>{let v=0;for(let k=0;k<n;k++)v=v*256+data[p++];return v;};
+    for(let q=0;q<idx.length;q+=2)for(let k=0;k<idx[q+1];k++){
+      const t=W[0]?rd(W[0]):1,a=rd(W[1]),b=rd(W[2]);
+      if(!this.x.has(idx[q]+k)){if(t===1)this.x.set(idx[q]+k,{t:1,o:a});else if(t===2)this.x.set(idx[q]+k,{t:2,stm:a,i:b});}}
+    return d.Prev;
+  }
+  async readAt(off){
+    const s=this.s; let i=skip(s,off); OBJ.lastIndex=i; const m=OBJ.exec(s); if(!m) throw new Error('bad object at '+off);
+    i+=m[0].length; let [val,j]=parse(s,i,true); j=skip(s,j);
+    if(val&&typeof val==='object'&&!Array.isArray(val)&&s.startsWith('stream',j)){
+      j+=6; if(s[j]==='\r'&&s[j+1]==='\n')j+=2;else if(s[j]==='\n'||s[j]==='\r')j++;
+      let len=await this.res(val.Length);
+      if(typeof len!=='number'||s.substr(j+len,20).search(/endstream/)<0){const e=s.indexOf('endstream',j);len=e-j;if(s[j+len-1]==='\n')len--;if(s[j+len-1]==='\r')len--;}
+      return {num:parseInt(m[1]),dict:val,data:this.u8.subarray(j,j+len),stream:true};
+    }
+    return {num:parseInt(m[1]),val};
+  }
+  async getObj(n){
+    if(this.cache.has(n)) return this.cache.get(n);
+    const e=this.x.get(n); let out=null;
+    if(e&&e.t===1){const r=await this.readAt(e.o);out=r.stream?r:r.val;}
+    else if(e&&e.t===2){let os=this.os.get(e.stm);
+      if(!os){const st=await this.getObj(e.stm);const data=await this.decode(st);const txt=latin(data);const N=st.dict.N,F=st.dict.First;
+        const hdr=[];let p=0;for(let k=0;k<N*2;k++){const [v,j]=parse(txt,p);hdr.push(v);p=j;}
+        os={txt,F,hdr};this.os.set(e.stm,os);}
+      const num=os.hdr[2*e.i],o=os.hdr[2*e.i+1];[out]=parse(os.txt,os.F+o,true);}
+    this.cache.set(n,out); return out;
+  }
+  async res(v){let d=0;while(v&&typeof v==='object'&&v.ref!==undefined&&d++<20)v=await this.getObj(v.ref);return v;}
+  async decode(st){
+    let f=await this.res(st.dict.Filter); if(f==null) return st.data; const fl=Array.isArray(f)?f:[f];
+    let pm=await this.res(st.dict.DecodeParms); const pms=Array.isArray(pm)?pm:[pm];
+    let d=st.data;
+    for(let k=0;k<fl.length;k++){const nm=(await this.res(fl[k])).name;
+      if(nm==='FlateDecode'||nm==='Fl'){d=await inflate(d);const p=await this.res(pms[k]);if(p&&typeof p==='object')d=unpredict(d,{Predictor:await this.res(p.Predictor),Columns:await this.res(p.Columns),Colors:await this.res(p.Colors),BitsPerComponent:await this.res(p.BitsPerComponent)});}
+      else throw new Error('Unsupported PDF stream filter: '+nm);}
+    return d;
+  }
+  async pages(){
+    const root=await this.res(this.trailer.Root), out=[];
+    const walk=async(node,inh)=>{node=await this.res(node);const i2={...inh};
+      for(const k of ['Resources','MediaBox'])if(node[k]!==undefined)i2[k]=node[k];
+      const kids=await this.res(node.Kids);
+      if(kids)for(const kid of kids)await walk(kid,i2);else out.push({node,inh:i2});};
+    await walk(root.Pages,{}); return out;
+  }
+  async loadFont(ref){
+    const key=ref&&ref.ref!==undefined?ref.ref:null; if(key!=null&&this.fonts.has(key))return this.fonts.get(key);
+    const f=await this.res(ref), sub=(await this.res(f.Subtype)).name;
+    let base=((await this.res(f.BaseFont))||{}).name||'';
+    const info={bold:false,cmap:new Map(),w:new Map(),dw:600,bytes:1};
+    if(sub==='Type0'){info.bytes=2;const d=await this.res((await this.res(f.DescendantFonts))[0]);
+      base+=' '+(((await this.res(d.BaseFont))||{}).name||'');
+      const dw=await this.res(d.DW); info.dw=typeof dw==='number'?dw:1000;
+      const W=await this.res(d.W)||[];
+      for(let i=0;i<W.length;){const a=await this.res(W[i]),b=await this.res(W[i+1]);
+        if(Array.isArray(b)){for(let k=0;k<b.length;k++)info.w.set(a+k,await this.res(b[k]));i+=2;}
+        else{const w=await this.res(W[i+2]);for(let c=a;c<=b&&c-a<70000;c++)info.w.set(c,w);i+=3;}}}
+    else{const fc=await this.res(f.FirstChar),ws=await this.res(f.Widths);info.dw=600;
+      if(Array.isArray(ws))for(let k=0;k<ws.length;k++)info.w.set(fc+k,await this.res(ws[k]));}
+    info.bold=/bold/i.test(base);
+    const tu=await this.res(f.ToUnicode);
+    if(tu&&tu.stream){const txt=latin(await this.decode(tu));
+      const hexs=h=>{let o='';for(let k=0;k+3<h.length+1;k+=4)o+=String.fromCharCode(parseInt(h.substr(k,4),16));return o;};
+      for(const blk of txt.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
+        for(const m of blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g))info.cmap.set(parseInt(m[1],16),hexs(m[2]));
+      for(const blk of txt.matchAll(/beginbfrange([\s\S]*?)endbfrange/g))
+        for(const m of blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(<[0-9a-fA-F]+>|\[[^\]]*\])/g)){
+          const lo=parseInt(m[1],16),hi=parseInt(m[2],16);
+          if(m[3][0]==='<'){const base=hexs(m[3].slice(1,-1));
+            for(let c=lo;c<=hi;c++)info.cmap.set(c,base.slice(0,-1)+String.fromCharCode(base.charCodeAt(base.length-1)+c-lo));}
+          else{const arr=[...m[3].matchAll(/<([0-9a-fA-F]+)>/g)];for(let c=lo;c<=hi&&c-lo<arr.length;c++)info.cmap.set(c,hexs(arr[c-lo][1]));}}}
+    if(key!=null)this.fonts.set(key,info); return info;
+  }
+  async content(page){
+    const c=await this.res(page.node.Contents); const list=Array.isArray(c)?c:[c]; let out='';
+    for(const r of list){const st=await this.res(r);out+=latin(await this.decode(st))+'\n';}
+    return out;
+  }
+}
+const mul=(A,B)=>[A[0]*B[0]+A[1]*B[2],A[0]*B[1]+A[1]*B[3],A[2]*B[0]+A[3]*B[2],A[2]*B[1]+A[3]*B[3],A[4]*B[0]+A[5]*B[2]+B[4],A[4]*B[1]+A[5]*B[3]+B[5]];
+function cmyk(c,m,y,k){return [(1-c)*(1-k),(1-m)*(1-k),(1-y)*(1-k)];}
+async function readPage(rd,page){
+  const mb=(await Promise.all((await rd.res(page.inh.MediaBox)||[0,0,612,792]).map(v=>rd.res(v))));
+  const H=mb[3]-mb[1], W=mb[2]-mb[0];
+  const res=await rd.res(page.inh.Resources)||{}; const fdict=await rd.res(res.Font)||{}; const fonts={};
+  for(const k of Object.keys(fdict)) fonts[k]=await rd.loadFont(fdict[k]);
+  const s=await rd.content(page); const chars=[],lines=[];
+  let ctm=[1,0,0,1,-mb[0],-mb[1]], stack=[], tm=[1,0,0,1,0,0], tlm=tm, font=null, size=1, tc=0, tw=0, th=1, tl=0, rise=0;
+  let fill=[0,0,0], stroke=[0,0,0], path=[], rects=[], clip=false, cur=null, lw=1;
+  const toDev=(x,y)=>[ctm[0]*x+ctm[2]*y+ctm[4],ctm[1]*x+ctm[3]*y+ctm[5]];
+  const show=bytes=>{
+    if(!font)return; const step=font.bytes;
+    for(let i=0;i+step<=bytes.length;i+=step){
+      const code=step===2?(bytes[i]<<8|bytes[i+1]):bytes[i];
+      const w0=(font.w.has(code)?font.w.get(code):font.dw)/1000;
+      const T=mul(tm,ctm), vs=Math.hypot(T[2],T[3])*size, hs=Math.hypot(T[0],T[1])*th;
+      const txt=font.cmap.has(code)?font.cmap.get(code):(step===1?String.fromCharCode(code):'?');
+      const y=T[5]+rise*Math.hypot(T[2],T[3]);
+      chars.push({text:txt,x0:T[4],x1:T[4]+w0*size*hs,top:(H-y)-0.7*vs,size:vs,bold:font.bold,color:fill.slice()});
+      const tx=(w0*size+tc+(step===1&&code===32?tw:0))*th; tm=mul([1,0,0,1,tx,0],tm);
+    }
+  };
+  let i=0; const ops=[]; let args=[];
+  while(true){
+    i=skip(s,i); if(i>=s.length)break;
+    if(s.startsWith('BI',i)&&/\s/.test(s[i+2]||' ')){const e=s.indexOf('EI',i+2);i=e<0?s.length:e+2;args=[];continue;}
+    const [v,j]=parse(s,i,false); i=j;
+    if(!(v&&typeof v==='object'&&v.kw!==undefined)){args.push(v);continue;}
+    const op=v.kw, a=args; args=[];
+    switch(op){
+      case 'q':stack.push({ctm,fill,stroke,font,size,tc,tw,th,tl,rise,lw});break;
+      case 'Q':{const t=stack.pop();if(t)({ctm,fill,stroke,font,size,tc,tw,th,tl,rise,lw}=t);break;}
+      case 'cm':ctm=mul(a.slice(0,6),ctm);break;
+      case 'w':lw=a[0];break;
+      case 'BT':tm=[1,0,0,1,0,0];tlm=tm;break;
+      case 'Tf':font=fonts[a[0].name]||null;size=a[1];break;
+      case 'Tc':tc=a[0];break;case 'Tw':tw=a[0];break;case 'Tz':th=a[0]/100;break;case 'TL':tl=a[0];break;case 'Ts':rise=a[0];break;
+      case 'Tm':tm=a.slice(0,6);tlm=tm;break;
+      case 'Td':tlm=mul([1,0,0,1,a[0],a[1]],tlm);tm=tlm;break;
+      case 'TD':tl=-a[1];tlm=mul([1,0,0,1,a[0],a[1]],tlm);tm=tlm;break;
+      case 'T*':tlm=mul([1,0,0,1,0,-tl],tlm);tm=tlm;break;
+      case 'Tj':show(a[0].str);break;
+      case "'":tlm=mul([1,0,0,1,0,-tl],tlm);tm=tlm;show(a[0].str);break;
+      case '"':tw=a[0];tc=a[1];tlm=mul([1,0,0,1,0,-tl],tlm);tm=tlm;show(a[2].str);break;
+      case 'TJ':for(const e of a[0]){if(typeof e==='number')tm=mul([1,0,0,1,-e/1000*size*th,0],tm);else if(e&&e.str)show(e.str);}break;
+      case 'rg':fill=a.slice(0,3);break;case 'g':fill=[a[0],a[0],a[0]];break;case 'k':fill=cmyk(...a);break;
+      case 'RG':stroke=a.slice(0,3);break;case 'G':stroke=[a[0],a[0],a[0]];break;
+      case 'm':path=[[[a[0],a[1]]]];cur=path[0];break;
+      case 'l':if(!cur){cur=[[a[0],a[1]]];path=[cur];}else cur.push([a[0],a[1]]);break;
+      case 're':rects.push(a.slice(0,4));break;
+      case 'W':case 'W*':clip=true;break;
+      case 'S':case 's':case 'B':case 'b':
+        if(!clip)for(const sp of path)for(let k=0;k+1<sp.length;k++){const p=toDev(...sp[k]),q=toDev(...sp[k+1]);
+          if(Math.abs(p[1]-q[1])<0.3)lines.push({x0:Math.min(p[0],q[0]),x1:Math.max(p[0],q[0]),top:H-(p[1]+q[1])/2,color:stroke.slice()});}
+        path=[];cur=null;clip=false;rects=[];break;
+      case 'f':case 'F':case 'f*':
+        if(!clip)for(const r of rects){const p=toDev(r[0],r[1]),q=toDev(r[0]+r[2],r[1]+r[3]);
+          if(Math.abs(p[1]-q[1])<1.5)lines.push({x0:Math.min(p[0],q[0]),x1:Math.max(p[0],q[0]),top:H-(p[1]+q[1])/2,color:fill.slice()});}
+        path=[];cur=null;clip=false;rects=[];break;
+      case 'n':path=[];cur=null;clip=false;rects=[];break;
+    }
+  }
+  return {width:W,height:H,chars,lines};
+}
+async function readAll(u8){
+  const rd=new Reader(u8); await rd.init(); const pages=await rd.pages(), out=[];
+  for(const p of pages) out.push(await readPage(rd,p));
+  return out;
+}
+return {readAll};
+})();
+
+/* Reused from NERedliner (app.html), unchanged. */
+const PRESET={
+  bill:{firstTop:254.1,firstN:23,bodyTop:60.1,perPage:31,enactBreak:true},
+  amendment:{firstTop:152.1,firstN:27,bodyTop:78.1,perPage:31,enactBreak:false},
+  other:{firstTop:152.1,firstN:27,bodyTop:78.1,perPage:31,enactBreak:false}
+};
+function extractModel(pages){
+  const UL=8.3, ST=4.6, TOL=1.4, r1=v=>Math.round(v*10)/10;
+  const paras=[], running=[], front=[], footer=[];
+  const perPage=[], firstTops=[]; let prevFull=false;
+  pages.forEach((pg,pi)=>{
+    const hl=pg.lines; const chars=pg.chars.slice().sort((a,b)=>a.top-b.top||a.x0-b.x0);
+    const rows=[]; for(const c of chars){const r=rows[rows.length-1]; if(r&&Math.abs(c.top-r.top)<1.0){r.cs.push(c);}else rows.push({top:c.top,cs:[c]});}
+    let count=0, firstTop=null;
+    for(const row of rows){
+      const cs=row.cs.sort((a,b)=>a.x0-b.x0), top=Math.round(row.top);
+      if(top>750){ if(pi===0){const t=cs.map(c=>c.text).join('').trim(); if(t)footer.push(t);} continue; }
+      if(top<55){ if(pi===0){const t=cs.filter(c=>c.x0<300).map(c=>c.text).join('').trim(); if(t)running.push(t);} continue; }
+      const numcs=cs.filter(c=>c.x1<=90);
+      if(!numcs.length||!/^\d+$/.test(numcs.map(c=>c.text).join(''))){
+        if(pi===0){
+          let t='',px=null; for(const c of cs){if(px!==null&&c.x0-px>2&&c.text!==' '&&!t.endsWith(' '))t+=' ';t+=c.text;px=c.x1;}
+          t=t.trim(); if(!t)continue;
+          const x0=cs[0].x0,x1=cs[cs.length-1].x1;
+          const f={t,top:r1(cs[0].top),size:Math.round(cs[0].size),bold:cs[0].bold};
+          if(Math.abs((x0+x1)/2-305)<8&&x0>120)f.cx=r1((x0+x1)/2);else f.x=r1(x0);
+          front.push(f);
+        }
+        continue;
+      }
+      const body=cs.filter(c=>c.x0>=90); count++;
+      if(firstTop===null)firstTop=r1(cs[0].top);
+      const bx=body.length?body[0].x0:99, full=body.length?Math.max(...body.map(c=>c.x1))>=537.6:false;
+      const runs=[];
+      for(const c of body){
+        const mid=(c.x0+c.x1)/2;
+        const hit=off=>hl.some(l=>Math.abs(l.top-(c.top+off))<TOL&&l.x0-1<=mid&&mid<=l.x1+1);
+        const col=c.color, red=!!col&&col.length===3&&col[0]>.6&&col[1]<.3;
+        const k=[c.bold,hit(UL),hit(ST),red], last=runs[runs.length-1];
+        if(last&&last.b===k[0]&&last.u===k[1]&&last.s===k[2]&&last.r===k[3])last.t+=c.text;
+        else runs.push({t:c.text,b:k[0],u:k[1],s:k[2],r:k[3]});
+      }
+      if(!runs.length){prevFull=false;continue;}
+      if(prevFull&&paras.length&&!(bx>110&&paras[paras.length-1].style==='indent')){
+        const p=paras[paras.length-1]; if(bx>110)p.style='hang';
+        const prev=p.runs, glue=prev[prev.length-1].t.endsWith('-')?'':' ';
+        runs[0].t=glue+runs[0].t; for(const r of runs)prev.push(r);
+      }else paras.push({style:bx>110?'indent':'flush',runs});
+      prevFull=full;
+    }
+    perPage.push(count); firstTops.push(firstTop);
+  });
+  for(const p of paras){
+    const out=[]; for(const r of p.runs){
+      const pc=out.length?out[out.length-1].t.slice(-1):'';                      /* a double space right after a period is real ("Sec. 33.  Sections ..."), keep it; collapse any other run of spaces */
+      r.t=r.t.replace(/ {2,}/g,(m,o,s)=>m.length===2&&(o>0?s[o-1]:pc)==='.'?'  ':' ');const l=out[out.length-1];
+      if(l&&l.b===r.b&&l.u===r.u&&l.s===r.s&&l.r===r.r)l.t+=r.t;else out.push(r);}
+    out.forEach((r,i)=>{if(r.t===' '&&i>0&&i<out.length-1)for(const k of 'usr')if(out[i-1][k]&&out[i+1][k])r[k]=true;});
+    const merged=[]; for(const r of out){const l=merged[merged.length-1];
+      if(l&&l.b===r.b&&l.u===r.u&&l.s===r.s&&l.r===r.r)l.t+=r.t;else merged.push(r);}
+    p.runs=merged;
+  }
+  if(!paras.length) throw new Error('No numbered text lines were found. This tool reads bills and amendments from the legislature’s drafting system.');
+  /* document type */
+  const ftxt=front.map(f=>f.t).join(' '), firstText=paras[0].runs.map(r=>r.t).join('');
+  let docType='other';
+  if(/LEGISLATIVE BILL/i.test(ftxt)||/^A BILL FOR AN ACT/i.test(firstText))docType='bill';
+  else if(/AMENDMENT/i.test(ftxt)||/^AM\d+/i.test(running[0]||''))docType='amendment';
+  const pre=PRESET[docType], n=pages.length, mid=perPage.slice(1,-1).filter(Boolean);
+  const top1=firstTops[0]??pre.firstTop;
+  const layout={
+    firstTop:top1,
+    firstN:docType==='bill'?pageOneCap(top1):(n>1?perPage[0]:pre.firstN),   /* a bill's page 1 is as long as the content makes it (see layout), so what the file happened to hold is not a limit */
+    bodyTop:n>1&&firstTops[1]?firstTops[1]:pre.bodyTop,
+    perPage:mid.length?Math.max(...mid):pre.perPage,
+    enactBreak:docType==='bill'};
+  let author='',note='';
+  for(const t of footer){const m=t.match(/^Redlined by (.*?)(?: · (.*))?$/); if(m){author=m[1];note=m[2]||'';}}
+  return {docType,layout,running,front,paras,author,note};
+}
+async function modelFromPDF(u8){return extractModel(await PDFR.readAll(u8));}
+
+/* Reused from NERedliner (app.html), unchanged. */
+/* word alignment (Myers diff on top of a common prefix/suffix trim): map[i] = index in b of a[i], or -1 */
+function matchWords(a,b){
+  const n=a.length,m=b.length,map=new Int32Array(n).fill(-1);
+  let s=0; while(s<n&&s<m&&a[s]===b[s]){map[s]=s;s++;}
+  let e=0; while(e<n-s&&e<m-s&&a[n-1-e]===b[m-1-e]){map[n-1-e]=m-1-e;e++;}
+  const A=a.slice(s,n-e),B=b.slice(s,m-e),N=A.length,M=B.length;
+  if(!N||!M) return map;
+  const MAX=Math.min(N+M,3000), off=MAX+1, V=new Int32Array(2*MAX+3), trace=[]; let done=-1;
+  for(let d=0;d<=MAX&&done<0;d++){
+    trace.push(V.slice(off-d-1,off+d+2));
+    for(let k=-d;k<=d;k+=2){
+      let x=(k===-d||(k!==d&&V[off+k-1]<V[off+k+1]))?V[off+k+1]:V[off+k-1]+1, y=x-k;
+      while(x<N&&y<M&&A[x]===B[y]){x++;y++;}
+      V[off+k]=x;
+      if(x>=N&&y>=M){done=d;break;}
+    }
+  }
+  if(done<0) return map;                       /* too different to align: the middle counts as replaced */
+  let x=N,y=M;
+  for(let d=done;d>=0;d--){
+    const v=trace[d], g=k=>v[k+d+1], k=x-y, pk=(k===-d||(k!==d&&g(k-1)<g(k+1)))?k+1:k-1, px=g(pk), py=px-pk;
+    while(x>px&&y>py){x--;y--;map[s+x]=s+y;}
+    x=px;y=py;
+  }
+  return map;
+}
+
+/* ---------- compare: two drafts -> aligned sections with word-level changes ----------
+   Pipeline:  model -> sections (docSections)  ->  match sections by content (matchSections)
+              -> renumber map -> word diff inside each matched pair (compareDocs).
+   What counts as text: struck-through words are deleted text, so they are left out of the comparison
+   (they stay visible in the view, struck). Underline, bold and red are ignored: only the words matter.
+   A trailing , ; : . is its own token. A paragraph break is a token too (PIL), so a split or a merge
+   shows up as one small marker and does not turn every word around it into a difference. */
+const PIL='¶';
+const HEAD=/^(?:Section|Sec\.)\s*(\d+)\.(?:[a-z]\.)?/;          /* "Section 1."  "Sec. 12."  "Sec.5.a." */
+const isPunct=t=>/^[,;:.]+$/.test(t);
+
+/* global line -> {page,line}, from the real pagination of the model (so a short page 1 is respected) */
+function pageLineTable(m){
+  const t=[]; for(const pg of layout(m)) for(const L of pg.lines) t.push({page:pg.n,line:L.num});
+  return i=>t[Math.min(Math.max(i,0),t.length-1)]||{page:1,line:1};
+}
+
+/* the words of one paragraph: [{t,s,b,u,line,end,sp}] (same splitting as NERedliner's wordsOf) */
+function paraWords(p,ln0){
+  const raw=[]; let cur=null, ln=ln0;
+  for(const L of wrapPara(p)){
+    for(const tk of L.toks){
+      if(!cur||tk.gap.length){cur={cells:[],line:ln,end:ln};raw.push(cur);}
+      for(const c of tk.cells)cur.cells.push(c);
+      cur.end=ln;
+    }
+    ln++;
+  }
+  return {raw,lines:ln-ln0};
+}
+const mkTok=(cells,line,end,sp)=>({t:cells.map(c=>c.c).join(''),s:cells.length>0&&cells.every(c=>c.s),b:cells.every(c=>c.b),u:cells.every(c=>c.u),line,end,sp});
+function splitPunct(raw){
+  const W=[];
+  for(const r of raw){
+    const t=r.cells.map(c=>c.c).join(''), k=((t.match(/^.*[A-Za-z0-9]([,;:.]+)$/)||[])[1]||'').length;
+    if(k&&k<t.length){W.push(mkTok(r.cells.slice(0,t.length-k),r.line,r.end,true));W.push(mkTok(r.cells.slice(t.length-k),r.end,r.end,false));}
+    else W.push(mkTok(r.cells,r.line,r.end,true));
+  }
+  return W;
+}
+
+/* Split a model into sections. Section 0 is everything before "Section 1." (the cover summary of a bill, or the whole text
+   of an amendment). Each section: {label,num,toks,eff,first,last}; toks are every displayed token (with paragraph-break
+   tokens), eff the indices of the tokens that take part in the comparison. */
+function docSections(m){
+  const PL=pageLineTable(m), secs=[]; let ln=0, sec=null;
+  const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],para:-1,paras:0};secs.push(sec);};
+  open(m.docType==='bill'?'Summary':m.docType==='amendment'?'Amendment text':'Text',null,'pre');
+  m.paras.forEach(p=>{
+    const text=p.runs.map(r=>r.t).join('').replace(/ /g,' ').trim(), hm=text.match(HEAD);
+    const {raw,lines}=paraWords(p,ln); let W;
+    if(hm){
+      const want=hm[0].replace(/\s+/g,'').length; let k=0,got=0;
+      while(k<raw.length&&got<want){got+=raw[k].cells.map(c=>c.c).join('').replace(/\s+/g,'').length;k++;}
+      const head=raw.slice(0,k), label=head.map(r=>r.cells.map(c=>c.c).join('')).join(' ');
+      open(label,+hm[1],'sec');
+      const ht={t:label,s:false,b:true,u:false,line:head[0].line,end:head[k-1].end,sp:false,head:true,cmp:'#'};
+      W=[ht,...splitPunct(raw.slice(k))];
+    }else W=splitPunct(raw);
+    ln+=lines;
+    const any=W.some(w=>!w.s);
+    if(any&&sec.eff.length&&!hm){
+      sec.toks.push({t:PIL,s:false,brk:true,line:W[0].line,end:W[0].line,sp:false,para:sec.paras});
+      sec.eff.push(sec.toks.length-1);
+    }
+    W.forEach((w,i)=>{w.para=sec.paras;if(i===0)w.sp=false;if(w.cmp===undefined)w.cmp=w.t;sec.toks.push(w);if(!w.s)sec.eff.push(sec.toks.length-1);});
+    sec.paras++;
+  });
+  for(const s of secs){
+    const real=s.toks.filter(t=>!t.brk);
+    s.firstLoc=real.length?PL(real[0].line):null; s.lastLoc=real.length?PL(real[real.length-1].end):null;
+    s.pl=PL;
+    s.cmpOf=i=>s.toks[i].cmp;
+  }
+  /* cover page items (title, "Introduced by ...") have no numbered lines: compared as one more section */
+  if(m.front&&m.front.length){
+    const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL,cmpOf:null};
+    m.front.forEach(f=>{
+      f.t.split(/\s+/).filter(Boolean).forEach((w,i)=>{
+        const raw=[{cells:[...w].map(c=>({c,b:!!f.bold,u:false,s:false,r:false})),line:-1,end:-1}];
+        splitPunct(raw).forEach((t,k)=>{if(k===0)t.sp=i>0;t.para=cov.paras;t.cmp=t.t;t.line=-1;t.end=-1;cov.toks.push(t);cov.eff.push(cov.toks.length-1);});
+      });
+      cov.paras++;
+    });
+    secs.unshift(cov);
+  }
+  return secs;
+}
+
+/* ---------- section matching ---------- */
+function bagOf(sec){
+  const b=new Map(); let n=0;
+  for(const i of sec.eff){const t=sec.toks[i]; if(t.brk||t.head||isPunct(t.t))continue; const k=t.t.toLowerCase(); b.set(k,(b.get(k)||0)+1); n++;}
+  return {b,n};
+}
+function dice(A,B){
+  if(!A.n&&!B.n) return 1; if(!A.n||!B.n) return 0;
+  const [S,L]=A.b.size<B.b.size?[A.b,B.b]:[B.b,A.b]; let c=0;
+  for(const [k,v] of S){const w=L.get(k); if(w)c+=Math.min(v,w);}
+  return 2*c/(A.n+B.n);
+}
+/* Align the sections of old (O) and new (N) by content, not by position.
+   Returns pairs [{i,j,kind,sim}] kind: 'same' (in order), 'replaced' (the one leftover on each side between two anchors),
+   'moved' (same text, different place). Unpaired indices are removed (old) or added (new). */
+function matchSections(O,N){
+  const bo=O.map(bagOf), bn=N.map(bagOf), n=O.length, m=N.length, T=0.3;
+  const sim=(i,j)=>sim.c[i*m+j]??(sim.c[i*m+j]=dice(bo[i],bn[j]));
+  sim.c=new Array(n*m);
+  const w=(i,j)=>{
+    if(O[i].kind==='cover'||N[j].kind==='cover') return O[i].kind===N[j].kind?1e6:-1;
+    if(O[i].kind==='pre'||N[j].kind==='pre') return O[i].kind===N[j].kind?1e6:-1;     /* summary pairs with summary, always */
+    const s=sim(i,j); return s>=T?s+(O[i].num!=null&&O[i].num===N[j].num?0.05:0):-1;
+  };
+  const dp=Array.from({length:n+1},()=>new Float64Array(m+1));
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    let b=Math.max(dp[i-1][j],dp[i][j-1]); const x=w(i-1,j-1); if(x>=0)b=Math.max(b,dp[i-1][j-1]+x);
+    dp[i][j]=b;
+  }
+  const pairs=[], po=new Int32Array(n).fill(-1), pn=new Int32Array(m).fill(-1);
+  for(let i=n,j=m;i>0&&j>0;){
+    const x=w(i-1,j-1);
+    if(x>=0&&dp[i][j]===dp[i-1][j-1]+x){pairs.push({i:i-1,j:j-1,kind:'same',sim:sim(i-1,j-1)});po[i-1]=j-1;pn[j-1]=i-1;i--;j--;}
+    else if(dp[i][j]===dp[i-1][j])i--; else j--;
+  }
+  pairs.reverse();
+  /* leftovers whose text appears elsewhere: moved */
+  const cand=[]; for(let i=0;i<n;i++)if(po[i]<0&&O[i].kind==='sec')for(let j=0;j<m;j++)if(pn[j]<0&&N[j].kind==='sec'){const s=sim(i,j);if(s>=0.6)cand.push({i,j,s});}
+  cand.sort((a,b)=>b.s-a.s);
+  for(const c of cand)if(po[c.i]<0&&pn[c.j]<0){po[c.i]=c.j;pn[c.j]=c.i;pairs.push({i:c.i,j:c.j,kind:'moved',sim:c.s});}
+  /* one leftover on each side between the same two anchors: a section that was rewritten */
+  const anchors=pairs.filter(p=>p.kind==='same'); let ai=-1,aj=-1;
+  for(let k=0;k<=anchors.length;k++){
+    const ei=k<anchors.length?anchors[k].i:n, ej=k<anchors.length?anchors[k].j:m;
+    const lo=[],ln=[]; for(let i=ai+1;i<ei;i++)if(po[i]<0)lo.push(i); for(let j=aj+1;j<ej;j++)if(pn[j]<0)ln.push(j);
+    if(lo.length===1&&ln.length===1){const s=sim(lo[0],ln[0]); if(s>=0.15||O[lo[0]].num===N[ln[0]].num){po[lo[0]]=ln[0];pn[ln[0]]=lo[0];pairs.push({i:lo[0],j:ln[0],kind:'replaced',sim:s});}}
+    if(k<anchors.length){ai=anchors[k].i;aj=anchors[k].j;}
+  }
+  return {pairs,po,pn};
+}
+
+/* Internal cross references ("Sections 1 to 6 of this act") follow the renumbering: an old number is read as the new number
+   of the section it was matched to. Only references that end in "of this act" are touched; statute numbers never are. */
+function applyRefMap(sec,map){
+  const E=sec.eff, T=i=>sec.toks[E[i]];
+  for(let a=0;a<E.length;a++){
+    if(!/^sections?$/i.test(T(a).t)) continue;
+    const ints=[]; let b=a+1;
+    while(b<E.length&&(/^\d+$/.test(T(b).t)||/^(to|and|or|through)$/i.test(T(b).t)||T(b).t===',')){if(/^\d+$/.test(T(b).t))ints.push(T(b));b++;}
+    if(!ints.length) continue;
+    const nx=[0,1,2].map(k=>b+k<E.length?T(b+k).t.toLowerCase():'');
+    if(nx[0]==='of'&&nx[1]==='this'&&nx[2]==='act') for(const t of ints){const v=map.get(+t.t); if(v!=null)t.cmp=String(v);}
+    a=b-1;
+  }
+}
+
+/* ---------- compare ---------- */
+function compareDocs(mo,mn){
+  const O=docSections(mo), N=docSections(mn), M=matchSections(O,N);
+  const numMap=new Map(); for(const p of M.pairs) if(O[p.i].num!=null&&N[p.j].num!=null) numMap.set(O[p.i].num,N[p.j].num);
+  for(const s of O) applyRefMap(s,numMap);
+  const byNew=new Map(M.pairs.map(p=>[p.j,p]));
+  const rows=[], hunks=[]; let hid=0;
+  const loc=(sec,idx)=>{const t=sec.toks[idx]; if(!t||t.line<0)return null; const p=sec.pl(t.line); return `Page ${p.page}, Line ${p.line}`;};
+  const diffPair=(so,sn,row)=>{
+    const A=so.eff.map(i=>so.toks[i].cmp), B=sn.eff.map(i=>sn.toks[i].cmp), map=matchWords(A,B), inB=new Uint8Array(B.length);
+    for(const j of map) if(j>=0)inB[j]=1;
+    let h=null,i=0,j=0,lastO=-1,lastN=-1;
+    const cur=()=>h||(h={del:[],ins:[],afterO:lastO,afterN:lastN});
+    const flush=()=>{
+      if(!h)return;
+      const d=h.del.map(k=>so.eff[k]), a=h.ins.map(k=>sn.eff[k]), id=hid++;
+      for(const k of d){so.toks[k].st='del';so.toks[k].h=id;} for(const k of a){sn.toks[k].st='ins';sn.toks[k].h=id;}
+      const onlyBrk=[...d.map(k=>so.toks[k]),...a.map(k=>sn.toks[k])].every(t=>t.brk);
+      const kind=onlyBrk?(a.length?'split':'join'):d.length&&a.length?'replace':a.length?'insert':'delete';
+      const text=(ix,sec)=>ix.filter(k=>!sec.toks[k].brk).map((k,n)=>(n&&sec.toks[k].sp?' ':'')+sec.toks[k].t).join('');
+      const oldAt=d.length?loc(so,d[0]):(h.afterO>=0?'after '+loc(so,so.eff[h.afterO]):null);
+      const newAt=a.length?loc(sn,a[0]):(h.afterN>=0?'after '+loc(sn,sn.eff[h.afterN]):null);
+      /* a pure insert leaves a gap in the old text, a pure delete a gap in the new text: remember where, so the view can mark it */
+      const gap=(sec,ix)=>{const t=ix>=0?sec.toks[sec.eff[ix]]:null; if(t)(t.gaps||(t.gaps=[])).push(id); else (sec.gapsStart||(sec.gapsStart=[])).push(id);};
+      if(!d.length)gap(so,h.afterO); if(!a.length)gap(sn,h.afterN);
+      hunks.push({id,row:row.n,kind,oldAt,newAt,del:text(d,so),ins:text(a,sn)});
+      row.hunks.push(id); h=null;
+    };
+    while(i<A.length||j<B.length){
+      if(i<A.length&&map[i]<0){cur().del.push(i);i++;}
+      else if(j<B.length&&!inB[j]){cur().ins.push(j);j++;}
+      else{flush();lastO=i;lastN=j;i++;j++;}
+    }
+    flush();
+  };
+  const mkRow=(kind,so,sn,extra)=>{const r={n:rows.length,kind,old:so||null,new:sn||null,hunks:[],...extra};rows.push(r);return r;};
+  const done=new Set(); let oi=0;
+  const emitOld=upto=>{                                  /* old sections with no partner, in old order, up to old index upto */
+    for(;oi<upto;oi++){
+      if(M.po[oi]<0) mkRow('removed',O[oi],null);
+      else if(M.pairs.find(p=>p.i===oi&&p.kind==='moved')){const p=M.pairs.find(q=>q.i===oi&&q.kind==='moved'); mkRow('stub',O[oi],null,{to:N[p.j]});}
+    }
+  };
+  N.forEach((sn,j)=>{
+    const p=byNew.get(j);
+    if(!p){mkRow('added',null,sn);return;}
+    if(p.kind!=='moved') emitOld(p.i);
+    const so=O[p.i], row=mkRow(p.kind==='moved'?'moved':'pair',so,sn,{sim:p.sim});
+    row.renum=so.num!=null&&sn.num!=null&&so.num!==sn.num;
+    row.replaced=p.kind==='replaced';
+    diffPair(so,sn,row);
+    if(p.kind!=='moved') oi=Math.max(oi,p.i+1);
+  });
+  emitOld(O.length);
+  /* sections with the same words but a different place or number are changes in their own right */
+  for(const r of rows){
+    r.changed=r.kind==='added'||r.kind==='removed'||r.kind==='moved'||r.kind==='stub'||r.hunks.length>0||!!r.renum;
+  }
+  const count=k=>hunks.filter(h=>h.kind===k).length;
+  const stats={replace:count('replace'),insert:count('insert'),delete:count('delete'),split:count('split'),join:count('join'),
+    added:rows.filter(r=>r.kind==='added').length,removed:rows.filter(r=>r.kind==='removed').length,
+    moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,
+    unchanged:rows.filter(r=>!r.changed).length};
+  stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.added+stats.removed+stats.moved;
+  return {rows,hunks,stats};
+}
+
+/* ---------- page: two PDF slots, side-by-side view, change list ---------- */
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
+const APP_VERSION='dev';
+const docs={old:null,new:null};            /* {name,size,model,pages,warns[]} */
+let result=null;
+
+const nums=pages=>pages.map(pg=>new Set(pg.chars.filter(x=>x.x1<=90&&x.top>=55&&x.top<=750&&/\d/.test(x.text)).map(x=>Math.round(x.top))).size);
+const docId=m=>m.docType==='amendment'?((m.running[0]||'Amendment')+(m.running[1]?' to '+m.running[1]:'')):(m.running[0]||'Document');
+const TYPE={bill:'Bill',amendment:'Amendment',other:'Document'};
+
+async function readFile(file){
+  const u8=new Uint8Array(await file.arrayBuffer()), pages=await PDFR.readAll(u8), model=extractModel(pages), warns=[];
+  const lay=layout(model).map(p=>p.lines.length), src=nums(pages);
+  if(lay.length!==src.length||lay.some((n,i)=>n!==src[i])) warns.push(`Rebuilt pagination (${lay.join(', ')} lines per page) differs from the PDF (${src.join(', ')}), so page and line numbers may be off.`);
+  if(model.docType==='other') warns.push('This does not look like a bill or an amendment from the drafting system.');
+  return {name:file.name,size:file.size,model,pages,warns,lay};
+}
+async function setDoc(which,file){
+  const slot=$('slot_'+which), info=slot.querySelector('.info'); info.textContent='Reading…'; info.className='info';
+  try{ docs[which]=await readFile(file); }
+  catch(e){ docs[which]=null; info.textContent='Could not read this file: '+(e&&e.message||e); info.className='info err'; refresh(); return; }
+  refresh();
+}
+function clearDoc(which){docs[which]=null; refresh();}
+function swap(){[docs.old,docs.new]=[docs.new,docs.old]; refresh();}
+
+function slotInfo(which){
+  const slot=$('slot_'+which), info=slot.querySelector('.info'), d=docs[which];
+  slot.classList.toggle('filled',!!d);
+  if(!d){ if(!info.classList.contains('err')){info.textContent='';} return; }
+  info.className='info'; info.textContent='';
+  const t=el('div','dname',docId(d.model)); info.appendChild(t);
+  info.appendChild(el('div','dmeta',`${TYPE[d.model.docType]} · ${d.lay.length} page${d.lay.length===1?'':'s'} · ${d.lay[0]} numbered line${d.lay[0]===1?'':'s'} on page 1 · ${d.name}`));
+  const x=el('button','link','Remove'); x.onclick=()=>clearDoc(which); info.appendChild(x);
+}
+
+function fmtRange(a,b){
+  if(!a) return '';
+  if(a.page===b.page) return a.line===b.line?`Page ${a.page}, Line ${a.line}`:`Page ${a.page}, Lines ${a.line}-${b.line}`;
+  return `Page ${a.page}, Line ${a.line} through Page ${b.page}, Line ${b.line}`;
+}
+
+/* one section as paragraphs, with the differences marked */
+function renderSec(sec,side){
+  const frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null;
+  const gapEls=ids=>ids.forEach(id=>{const g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
+  for(const t of sec.toks){
+    if(t.para!==para){para=t.para;p=el('p');frag.appendChild(p);mark=null;markH=null; if(para===0&&sec.gapsStart)gapEls(sec.gapsStart);}
+    if(t.brk){
+      if(t.st){const b=el('span','pil '+t.st,PIL);b.dataset.h=t.h;b.title=t.st==='ins'?'A paragraph begins here; in the other draft the text runs on':'A paragraph begins here; in the other draft the text runs on';p.insertBefore(b,p.firstChild);}
+      continue;
+    }
+    const inH=t.st&&t.h!=null;
+    const node=el('span',[t.b&&'b',t.u&&'u',t.s&&'src'].filter(Boolean).join(' '),t.t); if(t.s)node.title='Struck through in this draft';
+    const space=t.sp&&p.lastChild?' ':'';
+    if(inH){
+      if(mark&&markH===t.h){mark.appendChild(document.createTextNode(space));mark.appendChild(node);}
+      else{if(space)p.appendChild(document.createTextNode(space)); mark=el('mark',t.st);mark.dataset.h=t.h;mark.appendChild(node);p.appendChild(mark);markH=t.h;}
+    }else{
+      mark=null;markH=null; if(space)p.appendChild(document.createTextNode(space)); p.appendChild(node);
+    }
+    if(t.gaps){mark=null;markH=null;gapEls(t.gaps);}
+  }
+  return frag;
+}
+function cell(side,sec,row){
+  const c=el('div','cell '+side), h=el('div','chead');
+  if(!sec){c.classList.add('empty'); c.appendChild(el('div','ph',side==='old'?'Not in the original':'Not in the revised draft')); return c;}
+  h.appendChild(el('span','ctitle',sec.label));
+  const rng=fmtRange(sec.firstLoc,sec.lastLoc); if(rng)h.appendChild(el('span','cloc',rng));
+  if(side==='new'&&row.renum)h.appendChild(el('span','badge ren','renumbered from '+row.old.label.replace(/\s*$/,'')));
+  if(side==='new'&&row.kind==='moved')h.appendChild(el('span','badge mov','moved (was '+row.old.label+')'));
+  if(side==='new'&&row.replaced)h.appendChild(el('span','badge rep','rewritten'));
+  if(side==='new'&&row.kind==='added')h.appendChild(el('span','badge add','new section'));
+  if(side==='old'&&row.kind==='removed')h.appendChild(el('span','badge del','removed'));
+  c.appendChild(h); const b=el('div','body'); b.appendChild(renderSec(sec,side)); c.appendChild(b); return c;
+}
+function renderRows(){
+  const box=$('rows'); box.textContent='';
+  for(const r of result.rows){
+    const sec=r.new||r.old, name=sec.label;
+    const row=el('section','row '+r.kind+(r.changed?' changed':' same')); row.id='row'+r.n; row.dataset.row=r.n;
+    if(r.kind==='stub'){
+      row.appendChild(el('div','stubline',`${r.old.label} moved: it is now ${r.to.label}`)); box.appendChild(row); continue;
+    }
+    if(!r.changed){
+      const b=el('button','unch'); b.appendChild(el('span','caret','▸'));
+      b.appendChild(el('span','ctitle',name)); b.appendChild(el('span','cloc','unchanged · '+(fmtRange(r.new.firstLoc,r.new.lastLoc)||'cover page')));
+      b.onclick=()=>row.classList.toggle('open'); row.appendChild(b);
+    }
+    const grid=el('div','grid'); grid.appendChild(cell('old',r.old,r)); grid.appendChild(cell('new',r.new,r)); row.appendChild(grid);
+    box.appendChild(row);
+  }
+}
+
+/* changes: the list on the right, and the order used by Next / Previous */
+const KIND={replace:'Replaced',insert:'Inserted',delete:'Deleted',split:'Paragraph split',join:'Paragraphs joined'};
+let items=[], cur=-1;
+function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
+function buildItems(){
+  items=[]; const list=$('chgList'); list.textContent='';
+  const byRow=new Map(result.rows.map(r=>[r.n,[]])); for(const h of result.hunks)byRow.get(h.row).push(h);
+  const add=(row,cls,label,detail,target)=>{
+    const b=el('button','chg '+cls); b.appendChild(el('span','ck',label)); if(detail)b.appendChild(el('span','cd',detail));
+    const k=items.length; b.onclick=()=>go(k); b.dataset.k=k; list.appendChild(b); items.push({target,btn:b});
+  };
+  let ren=[]; 
+  for(const r of result.rows){
+    if(!r.changed)continue; const name=(r.new||r.old).label;
+    if(r.kind==='added'){add(r,'add','Section added',name,{row:r.n});continue;}
+    if(r.kind==='removed'){add(r,'del','Section removed',name,{row:r.n});continue;}
+    if(r.kind==='stub')continue;
+    if(r.kind==='moved')add(r,'mov','Section moved',`${r.old.label} is now ${r.new.label}`,{row:r.n});
+    if(r.renum)ren.push(r);
+    for(const h of byRow.get(r.n)){
+      const where=h.oldAt||h.newAt||'', both=h.oldAt&&h.newAt&&h.oldAt!==h.newAt?`Old: ${h.oldAt} · New: ${h.newAt}`:where;
+      const det=h.kind==='replace'?`“${trunc(h.del,60)}” → “${trunc(h.ins,60)}”`:h.kind==='insert'?`+ “${trunc(h.ins,80)}”`:h.kind==='delete'?`− “${trunc(h.del,80)}”`:'';
+      const b=el('button','chg '+h.kind); b.appendChild(el('span','ck',KIND[h.kind]+' · '+name));
+      if(det)b.appendChild(el('span','cd',det)); b.appendChild(el('span','cw',both));
+      const k=items.length; b.onclick=()=>go(k); list.appendChild(b); items.push({target:{h:h.id},btn:b});
+    }
+  }
+  if(ren.length){
+    const b=el('button','chg ren'); b.appendChild(el('span','ck','Renumbered sections ('+ren.length+')'));
+    b.appendChild(el('span','cd',ren.map(r=>r.old.label.replace(/\.$/,'').replace(/^Section/,'Sec.')+' → '+r.new.label.replace(/\.$/,'').replace(/^Section/,'Sec.')).join(', ')));
+    const k=items.length; b.onclick=()=>go(k); list.appendChild(b); items.push({target:{row:ren[0].n},btn:b});
+  }
+  if(!items.length)list.appendChild(el('p','none','No differences found.'));
+}
+function targetEl(t){
+  if(t.h!=null)return document.querySelector(`#rows .cell.new [data-h="${t.h}"]`)||document.querySelector(`#rows [data-h="${t.h}"]`);
+  return document.getElementById('row'+t.row);
+}
+function go(k){
+  if(!items.length)return; cur=(k+items.length)%items.length;
+  items.forEach((it,i)=>it.btn.classList.toggle('cur',i===cur));
+  const e=targetEl(items[cur].target); if(!e)return;
+  e.scrollIntoView({block:'center',behavior:'smooth'});
+  document.querySelectorAll('.flash').forEach(x=>x.classList.remove('flash'));
+  const t=items[cur].target; const els=t.h!=null?document.querySelectorAll(`#rows [data-h="${t.h}"]`):[e];
+  els.forEach(x=>{x.classList.remove('flash');void x.offsetWidth;x.classList.add('flash');});
+  items[cur].btn.scrollIntoView({block:'nearest'});
+}
+
+function stat(label,n,cls){const s=el('span','stat '+cls); s.appendChild(el('b',null,String(n))); s.appendChild(document.createTextNode(' '+label)); return s;}
+function renderStats(){
+  const s=result.stats, b=$('stats'); b.textContent='';
+  const t=s.total+s.renumbered; 
+  b.appendChild(el('span','total',t?`${s.total} change${s.total===1?'':'s'}`:'No differences'));
+  for(const [k,l,c] of [['replace','replaced','rep'],['insert','inserted','ins'],['delete','deleted','del'],['added','section added|sections added','ins'],['removed','section removed|sections removed','del'],['moved','section moved|sections moved','mov'],['renumbered','section renumbered|sections renumbered','ren'],['split','paragraph split|paragraph splits','mov'],['join','paragraph join|paragraph joins','mov']])
+    if(s[k])b.appendChild(stat(l.includes('|')?l.split('|')[s[k]===1?0:1]:l,s[k],c));
+}
+
+function warnings(){
+  const w=[], O=docs.old, N=docs.new;
+  for(const [k,d] of [['Original',O],['Revised',N]]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
+  if(O&&N){
+    if(O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other') w.push('One file is a bill and the other an amendment. Comparing a bill with its amendment is not supported yet, so the result may not be meaningful.');
+    else{
+      const key=m=>m.docType==='amendment'?m.running[1]:m.running[0];
+      if(key(O.model)&&key(N.model)&&key(O.model)!==key(N.model)) w.push(`These look like different documents (${key(O.model)} and ${key(N.model)}).`);
+    }
+    if(O.name===N.name&&O.size===N.size) w.push('Both slots hold the same file.');
+  }
+  const b=$('warn'); b.textContent=''; b.hidden=!w.length; w.forEach(x=>b.appendChild(el('p',null,x)));
+}
+
+function refresh(){
+  slotInfo('old'); slotInfo('new'); warnings();
+  const ready=docs.old&&docs.new;
+  $('swap').disabled=!(docs.old||docs.new); $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
+  if(!ready){result=null;
+    $('hint').textContent=(!docs.old&&!docs.new)?'Add the original draft and the revised draft. They are compared as soon as both are in.':`Add the ${docs.old?'revised (new)':'original (old)'} draft to compare.`;
+    return;}
+  try{ result=compareDocs(docs.old.model,docs.new.model); }
+  catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
+  renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
+  window.__result=result;
+}
+
+function wire(){
+  for(const which of ['old','new']){
+    const slot=$('slot_'+which), inp=slot.querySelector('input');
+    slot.querySelector('.pick').onclick=()=>inp.click();
+    inp.onchange=()=>{if(inp.files[0])setDoc(which,inp.files[0]); inp.value='';};
+    slot.addEventListener('dragover',e=>{e.preventDefault();slot.classList.add('over');});
+    slot.addEventListener('dragleave',()=>slot.classList.remove('over'));
+    slot.addEventListener('drop',e=>{e.preventDefault();slot.classList.remove('over');const f=e.dataTransfer.files[0]; if(f)setDoc(which,f);});
+  }
+  addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
+  $('swap').onclick=swap;
+  $('showAll').onchange=e=>$('rows').classList.toggle('all-open',e.target.checked);
+  $('prev').onclick=()=>go(cur<0?items.length-1:cur-1); $('next').onclick=()=>go(cur+1);
+  addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button,select,textarea')&&e.key!=='j'&&e.key!=='k')return; if(e.metaKey||e.ctrlKey||e.altKey)return; if(e.key==='j')go(cur+1); else if(e.key==='k')go(cur<0?items.length-1:cur-1);});
+  document.addEventListener('mouseover',e=>{const m=e.target.closest&&e.target.closest('[data-h]'); document.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')); if(m)document.querySelectorAll(`[data-h="${m.dataset.h}"]`).forEach(x=>x.classList.add('hot'));});
+  $('ver').textContent=APP_VERSION==='dev'?'':' · version '+APP_VERSION;
+  refresh();
+}
+wire();
+window.__bc={docs,setDoc,compareDocs,swap,refresh};
+</script>
