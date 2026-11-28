@@ -23,7 +23,7 @@ Drop the original draft in "Original (old)" and the later draft in "Revised (new
 Put the bill in Original and an amendment that strikes the original sections (or everything after the enacting clause) and inserts new text in Revised. The instruction line, the bill's cover and the summary are left out and a note says so; the rest is compared like two drafts.
 
 ## Not done yet
-- Amendments that edit the bill by page and line ("On page 2, line 27, strike ..."). Only replacement amendments are compared; a warning is shown for the others.
+- Amendments that edit the bill by page and line ("On page 2, line 27, strike ..."). Only replacement amendments are compared; the others are refused with an explanation.
 - Moves of single paragraphs inside a section: they show as a delete and an insert.
 - Output as a redlined PDF or as drafter notations (`strike "x" and insert "y."`). NERedliner's `changeList` has the notation wording and can be added.
 - Resolutions and other document types may read wrong; ask for samples.
