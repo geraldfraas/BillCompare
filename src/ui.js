@@ -152,13 +152,25 @@ function renderStats(){
     if(s[k])b.appendChild(stat(l.includes('|')?l.split('|')[s[k]===1?0:1]:l,s[k],c));
 }
 
+/* A bill and an amendment that does not replace the bill's text cannot be compared: its instructions (strike, insert at a page and line,
+   or edits to another amendment) are not applied, so the comparison would only show the amendment's few words against the whole bill. */
+function blockReason(){
+  const O=docs.old, N=docs.new; if(!O||!N) return null;
+  const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
+  if(!mixed||replacementInfo(O.model)||replacementInfo(N.model)) return null;
+  const am=(O.model.docType==='amendment'?O:N).model, bill=(O.model.docType==='amendment'?N:O).model;
+  const to=am.front.map(f=>f.t).join(' ').match(/Amendments to [^(]*amendments?,?\s*(AM\d+)/i)||am.front.map(f=>f.t).join(' ').match(/\((Amendments to [^)]*)\)/i);
+  const text=am.paras.map(p=>p.runs.map(r=>r.t).join('')).join(' ').replace(/\s+/g,' ').trim();
+  return `${docId(am)} does not replace the text of ${docId(bill)}: it edits it by instruction (\u201c${text.length>90?text.slice(0,89)+'\u2026':text}\u201d), which this tool does not apply yet. `+
+    (to?`It is also an amendment to another amendment (${/^AM\d+$/i.test(to[1])?to[1]:to[1].replace(/^Amendments to /i,'')}), which would be needed to see its effect on the bill. `:'')+
+    'Only amendments that strike the original sections or everything after the enacting clause and insert new text can be compared with a bill. To compare two drafts of the same amendment, load both in the two slots.';
+}
 function warnings(){
   const w=[], O=docs.old, N=docs.new;
   for(const [k,d] of [['Original',O],['Revised',N]]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
   if(O&&N){
     const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
-    if(mixed&&!replacementInfo(O.model)&&!replacementInfo(N.model)) w.push('One file is a bill and the other an amendment, and the amendment does not replace the bill\u2019s text. Only amendments that strike the original sections or everything after the enacting clause and insert new text can be compared with a bill; the result may not be meaningful.');
-    else{
+    if(!blockReason()){
       if(mixed&&O.model.docType==='amendment') w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
       const key=m=>m.docType==='amendment'?m.running[1]:m.running[0];
       if(key(O.model)&&key(N.model)&&key(O.model)!==key(N.model)) w.push(`These look like different documents (${key(O.model)} and ${key(N.model)}).`);
@@ -176,6 +188,8 @@ function refresh(){
   if(!ready){result=null; warnings(); $('note').hidden=true;
     $('hint').textContent=(!docs.old&&!docs.new)?'Add the original draft and the revised draft. They are compared as soon as both are in.':`Add the ${docs.old?'revised (new)':'original (old)'} draft to compare.`;
     return;}
+  const why=blockReason();
+  if(why){result=null; warnings(); $('note').hidden=true; $('work').hidden=true; $('bar').hidden=true; $('hint').hidden=false; $('hint').textContent=why; return;}
   try{ result=compareDocs(docs.old.model,docs.new.model); }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
   warnings(); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
