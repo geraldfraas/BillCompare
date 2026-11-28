@@ -22,6 +22,9 @@ Drop the original draft in "Original (old)" and the later draft in "Revised (new
 ## Bill and replacement amendment
 Put the bill in Original and an amendment that strikes the original sections (or everything after the enacting clause) and inserts new text in Revised. The instruction line, the bill's cover and the summary are left out and a note says so; the rest is compared like two drafts.
 
+## Amendment to an amendment
+Load the parent amendment (for example AM701) and the amendment that amends it (AM1024) in either slot. "Strike section N" is applied to the parent and the parent as it stands is compared with the parent as amended. Other instructions are listed and not applied.
+
 ## Not done yet
 - Amendments that edit the bill by page and line ("On page 2, line 27, strike ..."). Only replacement amendments are compared; the others are refused with an explanation.
 - Moves of single paragraphs inside a section: they show as a delete and an insert.

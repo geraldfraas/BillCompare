@@ -154,8 +154,21 @@ function renderStats(){
 
 /* A bill and an amendment that does not replace the bill's text cannot be compared: its instructions (strike, insert at a page and line,
    or edits to another amendment) are not applied, so the comparison would only show the amendment's few words against the whole bill. */
+function amendPair(){
+  const O=docs.old, N=docs.new; if(!O||!N) return null;
+  for(const [par,chi] of [[O,N],[N,O]]) if(childOf(chi.model,par.model)){
+    const am=amendedModel(par.model,chi.model); am.parent=par; am.child=chi; am.swapped=par===N; return am;
+  }
+  return null;
+}
 function blockReason(){
   const O=docs.old, N=docs.new; if(!O||!N) return null;
+  const ap=amendPair();
+  if(ap){
+    if(ap.unsupported.length) return `${docId(ap.child.model)} amends ${docId(ap.parent.model)}, but it contains instructions this tool does not apply yet: ${ap.unsupported.map(x=>'\u201c'+(x.length>80?x.slice(0,79)+'\u2026':x)+'\u201d').join('; ')}. Only \u201cStrike section N\u201d can be applied to an amendment so far.`;
+    if(ap.missing.length) return `${docId(ap.child.model)} strikes section${ap.missing.length===1?'':'s'} ${ap.missing.join(', ')}, which ${ap.missing.length===1?'is':'are'} not in ${docId(ap.parent.model)}. Check that these are the right two files.`;
+    return null;
+  }
   const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
   if(!mixed||replacementInfo(O.model)||replacementInfo(N.model)) return null;
   const am=(O.model.docType==='amendment'?O:N).model, bill=(O.model.docType==='amendment'?N:O).model;
@@ -171,7 +184,8 @@ function warnings(){
   if(O&&N){
     const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
     if(!blockReason()){
-      if(mixed&&O.model.docType==='amendment') w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
+      if(amendPair()&&amendPair().swapped) w.push('The amendment to the amendment is in the Original (old) slot. The comparison is shown the right way round: the amendment as it stands against the amendment as amended.');
+    if(mixed&&O.model.docType==='amendment') w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
       const key=m=>m.docType==='amendment'?m.running[1]:m.running[0];
       if(key(O.model)&&key(N.model)&&key(O.model)!==key(N.model)) w.push(`These look like different documents (${key(O.model)} and ${key(N.model)}).`);
     }
@@ -190,7 +204,10 @@ function refresh(){
     return;}
   const why=blockReason();
   if(why){result=null; warnings(); $('note').hidden=true; $('work').hidden=true; $('bar').hidden=true; $('hint').hidden=false; $('hint').textContent=why; return;}
-  try{ result=compareDocs(docs.old.model,docs.new.model); }
+  const ap=amendPair();
+  try{ result=ap?compareDocs(ap.parent.model,ap.model):compareDocs(docs.old.model,docs.new.model);
+    if(ap){const c=docId(ap.child.model), pd=docId(ap.parent.model); result.notes=[`${c} amends ${pd} (${ap.applied.join('; ').replace(/\.$/,'')}). Compared: ${pd} as it stands, against ${pd} as amended by ${c}. Page and line numbers in the amended text are rebuilt as if the amendment were adopted; sections are not renumbered.`];}
+  }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
   warnings(); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
   renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
