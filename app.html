@@ -26,6 +26,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #swap:disabled{opacity:.45;cursor:default}
 #warn{margin:10px 0 0;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:6px 12px}
 #warn p{margin:4px 0;font-size:14px}
+#note{margin:10px 0 0;background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+#note p{margin:4px 0;font-size:14px}
 #hint{margin:18px 2px;color:var(--muted)}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);margin-top:12px;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line)}
 #stats{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;flex:1 1 320px}
@@ -93,6 +95,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
       <input type="file" accept="application/pdf,.pdf" hidden></div>
   </div>
   <div id="warn" hidden></div>
+  <div id="note" hidden></div>
   <p id="hint"></p>
   <div class="bar" id="bar" hidden>
     <div id="stats"></div>
@@ -564,11 +567,24 @@ function splitPunct(raw){
 /* Split a model into sections. Section 0 is everything before "Section 1." (the cover summary of a bill, or the whole text
    of an amendment). Each section: {label,num,toks,eff,first,last}; toks are every displayed token (with paragraph-break
    tokens), eff the indices of the tokens that take part in the comparison. */
-function docSections(m){
+/* A replacement amendment starts "1. Strike the original sections and insert the following new sections:" (or "Strike all after the
+   enacting clause and insert the following:"). Everything after that instruction is the new text of the bill, so it can be compared
+   with the bill as two drafts. Returns {instr,other} (the instruction paragraph and the count of other numbered instructions) or null. */
+const REPL=/^\s*\d+\.\s*Strike\s+(?:the\s+original\s+sections?|all\s+after\s+the\s+enacting\s+clause|everything\s+after\s+the\s+enacting\s+clause)\b[^]*?insert\s+the\s+following/i;
+const INSTR=/^\s*\d+\.\s+(?:Strike|Insert|On page|Renumber|Correct|Amend|Add|Delete)\b/i;
+function replacementInfo(m){
+  if(m.docType!=='amendment'||!m.paras.length) return null;
+  const t=p=>p.runs.map(r=>r.t).join('');
+  if(!REPL.test(t(m.paras[0]))) return null;
+  return {instr:t(m.paras[0]).replace(/\s+/g,' ').trim(),other:m.paras.slice(1).filter(p=>INSTR.test(t(p))).length};
+}
+function docSections(m,opts){
+  opts=opts||{};
   const PL=pageLineTable(m), secs=[]; let ln=0, sec=null;
   const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],para:-1,paras:0};secs.push(sec);};
   open(m.docType==='bill'?'Summary':m.docType==='amendment'?'Amendment text':'Text',null,'pre');
-  m.paras.forEach(p=>{
+  m.paras.forEach((p,pi)=>{
+    if(opts.skipFirst&&pi===0){ln+=paraWords(p,ln).lines;return;}              /* the instruction line is not text of the bill */
     const text=p.runs.map(r=>r.t).join('').replace(/ /g,' ').trim(), hm=text.match(HEAD);
     const {raw,lines}=paraWords(p,ln); let W;
     if(hm){
@@ -595,7 +611,7 @@ function docSections(m){
     s.cmpOf=i=>s.toks[i].cmp;
   }
   /* cover page items (title, "Introduced by ...") have no numbered lines: compared as one more section */
-  if(m.front&&m.front.length){
+  if(m.front&&m.front.length&&!opts.replace){
     const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL,cmpOf:null};
     m.front.forEach(f=>{
       f.t.split(/\s+/).filter(Boolean).forEach((w,i)=>{
@@ -605,6 +621,10 @@ function docSections(m){
       cov.paras++;
     });
     secs.unshift(cov);
+  }
+  if(opts.replace){          /* the bill's cover and summary are not replaced, so they are not compared; text before Section 1 in the amendment is kept */
+    const pre=secs[0];
+    if(m.docType==='bill'||!pre.eff.length) secs.shift(); else{pre.kind='sec';pre.label='Text before Section 1';}
   }
   return secs;
 }
@@ -677,7 +697,9 @@ function applyRefMap(sec,map){
 
 /* ---------- compare ---------- */
 function compareDocs(mo,mn){
-  const O=docSections(mo), N=docSections(mn), M=matchSections(O,N);
+  const ro=replacementInfo(mo), rn=replacementInfo(mn), replace=!!(ro||rn), notes=[];
+  if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${b.docType==='bill'?docIdOf(b):'the bill'} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
+  const O=docSections(mo,{replace,skipFirst:!!ro}), N=docSections(mn,{replace,skipFirst:!!rn}), M=matchSections(O,N);
   const numMap=new Map(); for(const p of M.pairs) if(O[p.i].num!=null&&N[p.j].num!=null) numMap.set(O[p.i].num,N[p.j].num);
   for(const s of O) applyRefMap(s,numMap);
   const byNew=new Map(M.pairs.map(p=>[p.j,p]));
@@ -739,8 +761,10 @@ function compareDocs(mo,mn){
     moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,
     unchanged:rows.filter(r=>!r.changed).length};
   stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.added+stats.removed+stats.moved;
-  return {rows,hunks,stats};
+  return {rows,hunks,stats,notes,replace,extra:Math.max(ro?ro.other:0,rn?rn.other:0)};
 }
+
+const docIdOf=m=>m.docType==='amendment'?((m.running[0]||'The amendment')):(m.running[0]||'The bill');
 
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
@@ -900,25 +924,29 @@ function warnings(){
   const w=[], O=docs.old, N=docs.new;
   for(const [k,d] of [['Original',O],['Revised',N]]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
   if(O&&N){
-    if(O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other') w.push('One file is a bill and the other an amendment. Comparing a bill with its amendment is not supported yet, so the result may not be meaningful.');
+    const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
+    if(mixed&&!replacementInfo(O.model)&&!replacementInfo(N.model)) w.push('One file is a bill and the other an amendment, and the amendment does not replace the bill\u2019s text. Only amendments that strike the original sections or everything after the enacting clause and insert new text can be compared with a bill; the result may not be meaningful.');
     else{
+      if(mixed&&O.model.docType==='amendment') w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
       const key=m=>m.docType==='amendment'?m.running[1]:m.running[0];
       if(key(O.model)&&key(N.model)&&key(O.model)!==key(N.model)) w.push(`These look like different documents (${key(O.model)} and ${key(N.model)}).`);
     }
     if(O.name===N.name&&O.size===N.size) w.push('Both slots hold the same file.');
   }
+  if(result&&result.extra) w.push(`The amendment has ${result.extra} other numbered instruction${result.extra===1?'':'s'} besides the replacement text; they are not applied.`);
   const b=$('warn'); b.textContent=''; b.hidden=!w.length; w.forEach(x=>b.appendChild(el('p',null,x)));
 }
 
 function refresh(){
-  slotInfo('old'); slotInfo('new'); warnings();
+  slotInfo('old'); slotInfo('new');
   const ready=docs.old&&docs.new;
   $('swap').disabled=!(docs.old||docs.new); $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
-  if(!ready){result=null;
+  if(!ready){result=null; warnings(); $('note').hidden=true;
     $('hint').textContent=(!docs.old&&!docs.new)?'Add the original draft and the revised draft. They are compared as soon as both are in.':`Add the ${docs.old?'revised (new)':'original (old)'} draft to compare.`;
     return;}
   try{ result=compareDocs(docs.old.model,docs.new.model); }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
+  warnings(); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
   renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
   window.__result=result;
 }

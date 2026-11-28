@@ -42,11 +42,24 @@ function splitPunct(raw){
 /* Split a model into sections. Section 0 is everything before "Section 1." (the cover summary of a bill, or the whole text
    of an amendment). Each section: {label,num,toks,eff,first,last}; toks are every displayed token (with paragraph-break
    tokens), eff the indices of the tokens that take part in the comparison. */
-function docSections(m){
+/* A replacement amendment starts "1. Strike the original sections and insert the following new sections:" (or "Strike all after the
+   enacting clause and insert the following:"). Everything after that instruction is the new text of the bill, so it can be compared
+   with the bill as two drafts. Returns {instr,other} (the instruction paragraph and the count of other numbered instructions) or null. */
+const REPL=/^\s*\d+\.\s*Strike\s+(?:the\s+original\s+sections?|all\s+after\s+the\s+enacting\s+clause|everything\s+after\s+the\s+enacting\s+clause)\b[^]*?insert\s+the\s+following/i;
+const INSTR=/^\s*\d+\.\s+(?:Strike|Insert|On page|Renumber|Correct|Amend|Add|Delete)\b/i;
+function replacementInfo(m){
+  if(m.docType!=='amendment'||!m.paras.length) return null;
+  const t=p=>p.runs.map(r=>r.t).join('');
+  if(!REPL.test(t(m.paras[0]))) return null;
+  return {instr:t(m.paras[0]).replace(/\s+/g,' ').trim(),other:m.paras.slice(1).filter(p=>INSTR.test(t(p))).length};
+}
+function docSections(m,opts){
+  opts=opts||{};
   const PL=pageLineTable(m), secs=[]; let ln=0, sec=null;
   const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],para:-1,paras:0};secs.push(sec);};
   open(m.docType==='bill'?'Summary':m.docType==='amendment'?'Amendment text':'Text',null,'pre');
-  m.paras.forEach(p=>{
+  m.paras.forEach((p,pi)=>{
+    if(opts.skipFirst&&pi===0){ln+=paraWords(p,ln).lines;return;}              /* the instruction line is not text of the bill */
     const text=p.runs.map(r=>r.t).join('').replace(/ /g,' ').trim(), hm=text.match(HEAD);
     const {raw,lines}=paraWords(p,ln); let W;
     if(hm){
@@ -73,7 +86,7 @@ function docSections(m){
     s.cmpOf=i=>s.toks[i].cmp;
   }
   /* cover page items (title, "Introduced by ...") have no numbered lines: compared as one more section */
-  if(m.front&&m.front.length){
+  if(m.front&&m.front.length&&!opts.replace){
     const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL,cmpOf:null};
     m.front.forEach(f=>{
       f.t.split(/\s+/).filter(Boolean).forEach((w,i)=>{
@@ -83,6 +96,10 @@ function docSections(m){
       cov.paras++;
     });
     secs.unshift(cov);
+  }
+  if(opts.replace){          /* the bill's cover and summary are not replaced, so they are not compared; text before Section 1 in the amendment is kept */
+    const pre=secs[0];
+    if(m.docType==='bill'||!pre.eff.length) secs.shift(); else{pre.kind='sec';pre.label='Text before Section 1';}
   }
   return secs;
 }
@@ -155,7 +172,9 @@ function applyRefMap(sec,map){
 
 /* ---------- compare ---------- */
 function compareDocs(mo,mn){
-  const O=docSections(mo), N=docSections(mn), M=matchSections(O,N);
+  const ro=replacementInfo(mo), rn=replacementInfo(mn), replace=!!(ro||rn), notes=[];
+  if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${b.docType==='bill'?docIdOf(b):'the bill'} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
+  const O=docSections(mo,{replace,skipFirst:!!ro}), N=docSections(mn,{replace,skipFirst:!!rn}), M=matchSections(O,N);
   const numMap=new Map(); for(const p of M.pairs) if(O[p.i].num!=null&&N[p.j].num!=null) numMap.set(O[p.i].num,N[p.j].num);
   for(const s of O) applyRefMap(s,numMap);
   const byNew=new Map(M.pairs.map(p=>[p.j,p]));
@@ -217,5 +236,7 @@ function compareDocs(mo,mn){
     moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,
     unchanged:rows.filter(r=>!r.changed).length};
   stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.added+stats.removed+stats.moved;
-  return {rows,hunks,stats};
+  return {rows,hunks,stats,notes,replace,extra:Math.max(ro?ro.other:0,rn?rn.other:0)};
 }
+
+const docIdOf=m=>m.docType==='amendment'?((m.running[0]||'The amendment')):(m.running[0]||'The bill');

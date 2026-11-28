@@ -26,6 +26,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #swap:disabled{opacity:.45;cursor:default}
 #warn{margin:10px 0 0;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:6px 12px}
 #warn p{margin:4px 0;font-size:14px}
+#note{margin:10px 0 0;background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+#note p{margin:4px 0;font-size:14px}
 #hint{margin:18px 2px;color:var(--muted)}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);margin-top:12px;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line)}
 #stats{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;flex:1 1 320px}
@@ -93,6 +95,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
       <input type="file" accept="application/pdf,.pdf" hidden></div>
   </div>
   <div id="warn" hidden></div>
+  <div id="note" hidden></div>
   <p id="hint"></p>
   <div class="bar" id="bar" hidden>
     <div id="stats"></div>

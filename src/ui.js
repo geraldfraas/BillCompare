@@ -156,25 +156,29 @@ function warnings(){
   const w=[], O=docs.old, N=docs.new;
   for(const [k,d] of [['Original',O],['Revised',N]]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
   if(O&&N){
-    if(O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other') w.push('One file is a bill and the other an amendment. Comparing a bill with its amendment is not supported yet, so the result may not be meaningful.');
+    const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
+    if(mixed&&!replacementInfo(O.model)&&!replacementInfo(N.model)) w.push('One file is a bill and the other an amendment, and the amendment does not replace the bill\u2019s text. Only amendments that strike the original sections or everything after the enacting clause and insert new text can be compared with a bill; the result may not be meaningful.');
     else{
+      if(mixed&&O.model.docType==='amendment') w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
       const key=m=>m.docType==='amendment'?m.running[1]:m.running[0];
       if(key(O.model)&&key(N.model)&&key(O.model)!==key(N.model)) w.push(`These look like different documents (${key(O.model)} and ${key(N.model)}).`);
     }
     if(O.name===N.name&&O.size===N.size) w.push('Both slots hold the same file.');
   }
+  if(result&&result.extra) w.push(`The amendment has ${result.extra} other numbered instruction${result.extra===1?'':'s'} besides the replacement text; they are not applied.`);
   const b=$('warn'); b.textContent=''; b.hidden=!w.length; w.forEach(x=>b.appendChild(el('p',null,x)));
 }
 
 function refresh(){
-  slotInfo('old'); slotInfo('new'); warnings();
+  slotInfo('old'); slotInfo('new');
   const ready=docs.old&&docs.new;
   $('swap').disabled=!(docs.old||docs.new); $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
-  if(!ready){result=null;
+  if(!ready){result=null; warnings(); $('note').hidden=true;
     $('hint').textContent=(!docs.old&&!docs.new)?'Add the original draft and the revised draft. They are compared as soon as both are in.':`Add the ${docs.old?'revised (new)':'original (old)'} draft to compare.`;
     return;}
   try{ result=compareDocs(docs.old.model,docs.new.model); }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
+  warnings(); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
   renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
   window.__result=result;
 }
