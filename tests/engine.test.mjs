@@ -51,4 +51,13 @@ ok('struck words in the old draft that are kept in the new one show as an insert
   assert.equal(r.stats.insert,1); assert.equal(r.hunks[0].ins,'State');});
 ok('double space after a period is not a difference',()=>{
   const r=cmp(m=>{const i=paraIdx(/^Sec\. 4\./); set(m.paras[i],txt(m.paras[i]).replace('created. To','created.  To'));}); assert.equal(r.stats.total,0);});
+ok('standard language (cover, summary, enacting clause) can be ignored',()=>{
+  const m=JSON.parse(JSON.stringify(base)); const i=m.paras.findIndex(p=>/^A BILL FOR AN ACT/.test(txt(p))), j=m.paras.findIndex(p=>/^Be it enacted/.test(txt(p)));
+  set(m.paras[i],txt(m.paras[i]).replace('Act;','Act of 2026;')); set(m.paras[j],'Be it enacted by the Legislature of the State of Nebraska,'); m.front[0].t='LEGISLATURE OF NEBRASKA!';
+  c.A=base;c.B=m; const on=run('compareDocs(A,B,{skipStd:true})'), off=run('compareDocs(A,B)');
+  assert.equal(on.stats.total,0,JSON.stringify(on.stats)); assert.ok(off.stats.total>=2,JSON.stringify(off.stats));
+  assert.ok(!on.rows.some(r=>/Summary|Cover/.test((r.old||r.new).label)));});
+ok('ignoring standard language does not hide a real change in Section 1',()=>{
+  const m=JSON.parse(JSON.stringify(base)); const k=m.paras.findIndex(p=>/^\(1\) Department means/.test(txt(p))); set(m.paras[k],txt(m.paras[k]).replace('State Department','State Office'));
+  c.A=base;c.B=m; assert.equal(run('compareDocs(A,B,{skipStd:true})').stats.replace,1);});
 console.log(pass+' passed');

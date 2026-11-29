@@ -16,7 +16,7 @@ Drop the original draft in "Original (old)" and the later draft in "Revised (new
 - Running headers, `-n-` page numbers and margin line numbers are excluded. A change page attached to an opened PDF is ignored.
 - Sections ("Section 1.", "Sec. 2.") are matched by content, not position, so an inserted section does not make every later one differ. A section whose number changed is reported as renumbered. Internal references that end in "of this act" ("Sections 1 to 6 of this act") follow the renumbering, so they are not false differences.
 - A section that kept its words but moved is reported as moved. A paragraph split or join is one marker and does not flag the words around it.
-- The cover page (title, "Introduced by ...") is compared as one more block.
+- Standard language is ignored by default (checkbox "Ignore standard language"): the cover page, the bill summary ("A BILL FOR AN ACT ...") and the enacting clause ("Be it enacted ..."). Untick it to compare them too.
 - Page and line numbers come from rebuilding the pagination exactly as the drafting system lays it out (see `src/layout.js`). Each loaded file is checked against its own PDF (lines per page); a mismatch shows a warning.
 
 ## Amendments
@@ -29,7 +29,7 @@ Put the text being amended in Original (a bill, or an earlier amendment) and the
 ## Not done yet
 - Amendment instructions other than the ones listed above (for example "Renumber the remaining sections accordingly").
 - Moves of single paragraphs inside a section: they show as a delete and an insert.
-- Output as a redlined PDF or as drafter notations (`strike "x" and insert "y."`). NERedliner's `changeList` has the notation wording and can be added.
+- Output as drafter notations (`strike "x" and insert "y."`). NERedliner's `changeList` has the notation wording and can be added.
 - Resolutions and other document types may read wrong; ask for samples.
 
 ## Tests

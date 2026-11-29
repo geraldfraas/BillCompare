@@ -196,7 +196,8 @@ function refresh(){
     plan=planCompare(docs.old.model,docs.news.map(d=>d.model));
     if(!plan.block&&plan.mode==='drafts') plan.block=blockReason(plan.old,plan.new);
     if(plan.block){blocked(plan.block);return;}
-    result=compareDocs(plan.old,plan.new); result.notes=plan.mode==='stack'?plan.notes:result.notes;
+    const skipStd=$('stdSkip').checked; result=compareDocs(plan.old,plan.new,{skipStd}); result.notes=plan.mode==='stack'?plan.notes:result.notes;
+    if(skipStd&&!result.replace&&[plan.old,plan.new].some(m=>m.docType==='bill')) result.notes.push('Not compared, as standard language: the cover page, the summary (\u201cA BILL FOR AN ACT \u2026\u201d) and the enacting clause (\u201cBe it enacted \u2026\u201d).');
   }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
   warnings(plan); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
@@ -215,6 +216,7 @@ function wire(){
   }
   addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
   $('swap').onclick=swap;
+  $('stdSkip').onchange=refresh;
   $('showAll').onchange=e=>$('rows').classList.toggle('all-open',e.target.checked);
   $('prev').onclick=()=>go(cur<0?items.length-1:cur-1); $('next').onclick=()=>go(cur+1);
   addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button,select,textarea')&&e.key!=='j'&&e.key!=='k')return; if(e.metaKey||e.ctrlKey||e.altKey)return; if(e.key==='j')go(cur+1); else if(e.key==='k')go(cur<0?items.length-1:cur-1);});

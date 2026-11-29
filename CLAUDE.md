@@ -10,7 +10,7 @@ Owner: Gerald Fraas, Nebraska State Legislature. Browser tool: two bill-draft PD
 
 ## Decisions (11/6/2026)
 - Old/new: two labeled slots plus Swap; nothing is guessed.
-- Output: side-by-side view with a change list. No redlined PDF or notation list yet.
+- Output: side-by-side view with a change list. 11/29: the owner does NOT want this to become redlining software (no redlined PDF), and does not need a summary of changes. Standard language is ignored by default (checkbox "Ignore standard language"): the cover page, the bill summary ("A BILL FOR AN ACT ...") and the enacting clause ("Be it enacted ..."), via `docSections` option `skipStd`. Other boilerplate (repealer sections, effective dates, emergency clauses) is still compared because it carries real content; add more only if the owner asks.
 - Sections matched by content (`matchSections`), renumbering reported separately, cross references "of this act" follow the renumbering (`applyRefMap`).
 - v1 compared two drafts of one bill. 11/28: a bill can also be compared with a replacement amendment (see below).
 

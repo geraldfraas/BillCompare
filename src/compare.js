@@ -59,7 +59,8 @@ function docSections(m,opts){
   const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],para:-1,paras:0};secs.push(sec);};
   open(m.docType==='bill'?'Summary':m.docType==='amendment'?'Amendment text':'Text',null,'pre');
   m.paras.forEach((p,pi)=>{
-    if(opts.skipFirst&&pi===0){ln+=paraWords(p,ln).lines;return;}              /* the instruction line is not text of the bill */
+    if(opts.skipFirst&&pi===0){ln+=paraWords(p,ln).lines;return;}
+    if(opts.skipStd&&sec.kind==='pre'&&/^\s*(A BILL FOR AN ACT\b|AN ACT\b|Be it enacted\b)/i.test(p.runs.map(r=>r.t).join(''))){ln+=paraWords(p,ln).lines;return;}   /* standard language: summary and enacting clause */              /* the instruction line is not text of the bill */
     const text=p.runs.map(r=>r.t).join('').replace(/ /g,' ').trim(), hm=text.match(HEAD);
     const {raw,lines}=paraWords(p,ln); let W;
     if(hm){
@@ -86,7 +87,7 @@ function docSections(m,opts){
     s.cmpOf=i=>s.toks[i].cmp;
   }
   /* cover page items (title, "Introduced by ...") have no numbered lines: compared as one more section */
-  if(m.front&&m.front.length&&!opts.replace){
+  if(m.front&&m.front.length&&!opts.replace&&!opts.skipStd){
     const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL,cmpOf:null};
     m.front.forEach(f=>{
       f.t.split(/\s+/).filter(Boolean).forEach((w,i)=>{
@@ -97,7 +98,7 @@ function docSections(m,opts){
     });
     secs.unshift(cov);
   }
-  if(opts.replace){          /* the bill's cover and summary are not replaced, so they are not compared; text before Section 1 in the amendment is kept */
+  if(opts.replace||opts.skipStd){          /* the bill's cover and summary are not replaced, so they are not compared; text before Section 1 in the amendment is kept */
     const pre=secs[0];
     if(m.docType==='bill'||!pre.eff.length) secs.shift(); else{pre.kind='sec';pre.label='Text before Section 1';}
   }
@@ -171,10 +172,11 @@ function applyRefMap(sec,map){
 }
 
 /* ---------- compare ---------- */
-function compareDocs(mo,mn){
+function compareDocs(mo,mn,opts){
+  opts=opts||{};
   const ro=replacementInfo(mo), rn=replacementInfo(mn), replace=!!(ro||rn), notes=[];
   if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${docIdOf(b)} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
-  const O=docSections(mo,{replace,skipFirst:!!ro}), N=docSections(mn,{replace,skipFirst:!!rn}), M=matchSections(O,N);
+  const O=docSections(mo,{replace,skipFirst:!!ro,skipStd:opts.skipStd}), N=docSections(mn,{replace,skipFirst:!!rn,skipStd:opts.skipStd}), M=matchSections(O,N);
   const numMap=new Map(); for(const p of M.pairs) if(O[p.i].num!=null&&N[p.j].num!=null) numMap.set(O[p.i].num,N[p.j].num);
   for(const s of O) applyRefMap(s,numMap);
   const byNew=new Map(M.pairs.map(p=>[p.j,p]));
