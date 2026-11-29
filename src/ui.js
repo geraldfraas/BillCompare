@@ -200,6 +200,7 @@ function blockReason(O,N){
 }
 function warnings(plan){
   const w=[], O=docs.old, N=docs.news;
+  if(typeof DecompressionStream==='undefined'||typeof Blob==='undefined'||!Blob.prototype.stream) w.push('This browser is too old to read the PDFs here. Use a current Chrome, Edge or Firefox, or Safari 16.4 or later.');
   for(const [k,d] of [['Original',O],...N.map(d=>['Revised',d])]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
   if(O&&N.length){
     const key=m=>modelOf(m);

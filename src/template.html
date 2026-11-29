@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .helpbody mark,.helpbody .pil{margin:0 1px}
 .loaders{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
 .slot{background:var(--panel);border:2px dashed var(--line);border-radius:10px;padding:12px 14px;min-height:112px;display:flex;flex-direction:column;gap:6px}
-.slot.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.slot.over{border-color:var(--accent);background:var(--hatch);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .slot.filled{border-style:solid}
 .slot h2{margin:0;font-size:15px}.slot h2 em{font-style:normal;color:var(--muted);font-weight:400}
 .slot .drop{color:var(--muted);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #swap:disabled{opacity:.45;cursor:default}
 #warn{margin:10px 0 0;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:6px 12px}
 #warn p{margin:4px 0;font-size:14px}
-#note{margin:10px 0 0;background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+#note{margin:10px 0 0;background:var(--hatch);background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--line);border-radius:8px;padding:6px 12px}
 #note p{margin:4px 0;font-size:14px}
 #hint{margin:18px 2px;color:var(--muted)}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);margin-top:12px;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line)}

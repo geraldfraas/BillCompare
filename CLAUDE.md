@@ -11,6 +11,9 @@ Owner: Gerald Fraas, Nebraska State Legislature. Browser tool: two bill-draft PD
 ## Audience (11/29/2026)
 Not drafters. The tool is for lobbyists and legislative staff who want to understand what an amendment changes. Favor plain wording, clear labels and amendments applied to the bill or to the amendment they amend; drafter notations are not wanted.
 
+## Browsers (11/29/2026)
+Only Chromium can be run in the build sandbox (Firefox, WebKit not installed, no network). Edge is Chromium. Checked in Chromium: light, dark, phone, tablet, small window, reduced motion, no horizontal scroll. Needs DecompressionStream and color-mix: Chrome/Edge 111+, Firefox 113+, Safari 16.4+; an older browser gets a message instead of a broken page. Not yet seen in real Firefox or Safari.
+
 ## Reading view (11/29/2026)
 A "How to read this page" panel (details element, open until the first comparison) explains loading, colors, sections, context, Not applied, in plain words for staff and lobbyists. No "not official" disclaimer, by the owner's decision.
 A long changed section shows each change with the sentence before and after it (at most 40 words either side; `keepSet` in ui.js); the rest is a "... N more words ..." button that opens the whole section, and the toolbar has "Show whole changed sections". Short sections, mostly-changed sections and added/removed sections are always shown whole.
