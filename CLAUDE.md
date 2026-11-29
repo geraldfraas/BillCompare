@@ -8,6 +8,9 @@ Owner: Gerald Fraas, Nebraska State Legislature. Browser tool: two bill-draft PD
 - Footer: "Your PDFs and edits stay in this browser; nothing is uploaded." No "not an official legislative document" disclaimer.
 - Never name the drafting software vendor in code or the repo. Say "the drafting system".
 
+## Audience (11/29/2026)
+Not drafters. The tool is for lobbyists and legislative staff who want to understand what an amendment changes. Favor plain wording, clear labels and amendments applied to the bill or to the amendment they amend; drafter notations are not wanted.
+
 ## Decisions (11/6/2026)
 - Old/new: two labeled slots plus Swap; nothing is guessed.
 - Output: side-by-side view with a change list. 11/29: the owner does NOT want this to become redlining software (no redlined PDF), and does not need a summary of changes. Standard language is ignored by default (checkbox "Ignore standard language"): the cover page, the bill summary ("A BILL FOR AN ACT ...") and the enacting clause ("Be it enacted ..."), via `docSections` option `skipStd`. Other boilerplate (repealer sections, effective dates, emergency clauses) is still compared because it carries real content; add more only if the owner asks.
