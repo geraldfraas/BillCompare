@@ -56,7 +56,7 @@ function buildSegs(L){
 }
 /* A bill's page 1 is content-driven: it holds as many numbered lines as physically fit (the last line starts at 738.1pt, 23 lines
    under the bill cover, 27 under an amendment header), and when the enacting clause lands on page 1 the page ends right after it,
-   so Section 1 starts page 2. A long summary that runs onto page 2 has no such break. */
+   so Section 1 starts the next page. This holds wherever the clause lands: a long summary that runs onto page 2 (LB650, clause at page 2 line 7) still ends that page after the clause. Changed from NERedliner's page-1-only rule, checked against LB650 (88 pages, every page's line count). */
 const ENACT=/^\s*Be it enacted by the people of the State of Nebraska/i;
 const pageOneCap=top=>Math.floor((738.1-top)/PITCH+0.01)+1;
 function layout(m){
@@ -69,7 +69,7 @@ function layout(m){
     const first=!pages.length, n=first?LY.firstN:LY.perPage, top0=first?LY.firstTop:LY.bodyTop, lines=[];
     for(let k=0;k<n&&i<all.length;k++,i++){
       lines.push({num:k+1,top:top0+k*PITCH,x:all[i].x,segs:all[i].segs});
-      if(first&&LY.enactBreak&&all[i].enact){i++;break;}
+      if(LY.enactBreak&&all[i].enact){i++;break;}
     }
     pages.push({n:pages.length+1,lines});
   }while(i<all.length);
