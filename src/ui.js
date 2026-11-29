@@ -230,6 +230,7 @@ function refresh(){
   }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
   warnings(plan); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
+  if(!refresh.shown){refresh.shown=true;$('help').open=false;}
   renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
   window.__result=result;
 }

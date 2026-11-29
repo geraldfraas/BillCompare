@@ -56,7 +56,7 @@ function replacementInfo(m){
 function docSections(m,opts){
   opts=opts||{};
   const PL=pageLineTable(m), secs=[]; let ln=0, sec=null;
-  const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],para:-1,paras:0};secs.push(sec);};
+  const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],paras:0};secs.push(sec);};
   open(m.docType==='bill'?'Summary':m.docType==='amendment'?'Amendment text':'Text',null,'pre');
   m.paras.forEach((p,pi)=>{
     if(opts.skipFirst&&pi===0){ln+=paraWords(p,ln).lines;return;}
@@ -84,11 +84,10 @@ function docSections(m,opts){
     const real=s.toks.filter(t=>!t.brk);
     s.firstLoc=real.length?PL(real[0].line):null; s.lastLoc=real.length?PL(real[real.length-1].end):null;
     s.pl=PL;
-    s.cmpOf=i=>s.toks[i].cmp;
   }
   /* cover page items (title, "Introduced by ...") have no numbered lines: compared as one more section */
   if(m.front&&m.front.length&&!opts.replace&&!opts.skipStd){
-    const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL,cmpOf:null};
+    const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL};
     m.front.forEach(f=>{
       f.t.split(/\s+/).filter(Boolean).forEach((w,i)=>{
         const raw=[{cells:[...w].map(c=>({c,b:!!f.bold,u:false,s:false,r:false})),line:-1,end:-1}];
@@ -210,7 +209,7 @@ function compareDocs(mo,mn,opts){
     flush();
   };
   const mkRow=(kind,so,sn,extra)=>{const r={n:rows.length,kind,old:so||null,new:sn||null,hunks:[],...extra};rows.push(r);return r;};
-  const done=new Set(); let oi=0;
+  let oi=0;
   const emitOld=upto=>{                                  /* old sections with no partner, in old order, up to old index upto */
     for(;oi<upto;oi++){
       if(M.po[oi]<0) mkRow('removed',O[oi],null);

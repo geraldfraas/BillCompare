@@ -11,6 +11,11 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,
 .app{max-width:1500px;margin:0 auto;padding:0 16px 24px}
 .top{padding:18px 0 10px}.top h1{margin:0;font-size:22px}.sub{color:var(--muted);font-size:14px}
 button{font:inherit;color:inherit;cursor:pointer}
+.help{margin:0 0 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 14px}
+.help summary{cursor:pointer;font-weight:600;font-size:14px}
+.helpbody{columns:2 380px;column-gap:28px;margin-top:6px}
+.helpbody p{margin:0 0 .6em;font-size:14px;break-inside:avoid}
+.helpbody mark,.helpbody .pil{margin:0 1px}
 .loaders{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
 .slot{background:var(--panel);border:2px dashed var(--line);border-radius:10px;padding:12px 14px;min-height:112px;display:flex;flex-direction:column;gap:6px}
 .slot.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
@@ -86,8 +91,20 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
 <div class="app">
   <header class="top">
     <h1>Bill Compare</h1>
-    <span class="sub">Add two drafts of the same bill. Differences are flagged word by word, with sections matched by their content.</span>
+    <span class="sub">See what an amendment changes, or compare two drafts of the same bill. Differences are flagged word by word.</span>
   </header>
+  <details class="help" id="help" open>
+    <summary>How to read this page</summary>
+    <div class="helpbody">
+      <p><b>What to load.</b> Put the bill, or the amendment being changed, in <b>Original</b>. Put the amendment or amendments in <b>Revised</b>; you can add several at once, in any order. The page applies them to the Original and shows what changes. To compare two drafts of the same bill, load one in each box.</p>
+      <p><b>Colors.</b> <mark class="del">Red</mark> is text in the Original that is not in the Revised side. <mark class="ins">Green</mark> is text that is new. A <span class="pil ins">&para;</span> marks a place where a paragraph was split or joined. <s>Struck</s> text is struck in the draft itself, and the page treats it as deleted. Underlining is as printed in the draft and does not mean a change.</p>
+      <p><b>Sections.</b> Sections are matched by what they say, not by number, so adding a section does not make every later one look changed. A section whose number changed is tagged <i>renumbered</i>; one that kept its words but moved is tagged <i>moved</i>. Sections with no changes are folded away; tick &ldquo;Show unchanged sections&rdquo; to see them.</p>
+      <p><b>Long sections.</b> Each change is shown with the sentence before and after it. Click &ldquo;more words&rdquo; or tick &ldquo;Show whole changed sections&rdquo; for the rest.</p>
+      <p><b>The Changes list</b> on the right lists every change; click one to jump to it. <b>Prev</b> and <b>Next</b> (or the <b>k</b> and <b>j</b> keys) step through them.</p>
+      <p><b>Standard language</b> (the cover page, the summary and the &ldquo;Be it enacted&rdquo; clause) is ignored unless you untick the box.</p>
+      <p><b>Not applied.</b> If an amendment has an instruction the page cannot find or does not understand, it is listed in a yellow box and left out. Check those against the amendment itself. Page and line numbers on the Revised side are rebuilt as if the amendments were adopted.</p>
+    </div>
+  </details>
   <div class="loaders">
     <div class="slot" id="slot_old"><h2>Original <em>(old)</em></h2>
       <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
@@ -586,7 +603,7 @@ function replacementInfo(m){
 function docSections(m,opts){
   opts=opts||{};
   const PL=pageLineTable(m), secs=[]; let ln=0, sec=null;
-  const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],para:-1,paras:0};secs.push(sec);};
+  const open=(label,num,kind)=>{sec={label,num,kind,toks:[],eff:[],paras:0};secs.push(sec);};
   open(m.docType==='bill'?'Summary':m.docType==='amendment'?'Amendment text':'Text',null,'pre');
   m.paras.forEach((p,pi)=>{
     if(opts.skipFirst&&pi===0){ln+=paraWords(p,ln).lines;return;}
@@ -614,11 +631,10 @@ function docSections(m,opts){
     const real=s.toks.filter(t=>!t.brk);
     s.firstLoc=real.length?PL(real[0].line):null; s.lastLoc=real.length?PL(real[real.length-1].end):null;
     s.pl=PL;
-    s.cmpOf=i=>s.toks[i].cmp;
   }
   /* cover page items (title, "Introduced by ...") have no numbered lines: compared as one more section */
   if(m.front&&m.front.length&&!opts.replace&&!opts.skipStd){
-    const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL,cmpOf:null};
+    const cov={label:'Cover page',num:null,kind:'cover',toks:[],eff:[],paras:0,firstLoc:null,lastLoc:null,pl:PL};
     m.front.forEach(f=>{
       f.t.split(/\s+/).filter(Boolean).forEach((w,i)=>{
         const raw=[{cells:[...w].map(c=>({c,b:!!f.bold,u:false,s:false,r:false})),line:-1,end:-1}];
@@ -740,7 +756,7 @@ function compareDocs(mo,mn,opts){
     flush();
   };
   const mkRow=(kind,so,sn,extra)=>{const r={n:rows.length,kind,old:so||null,new:sn||null,hunks:[],...extra};rows.push(r);return r;};
-  const done=new Set(); let oi=0;
+  let oi=0;
   const emitOld=upto=>{                                  /* old sections with no partner, in old order, up to old index upto */
     for(;oi<upto;oi++){
       if(M.po[oi]<0) mkRow('removed',O[oi],null);
@@ -1240,6 +1256,7 @@ function refresh(){
   }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
   warnings(plan); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
+  if(!refresh.shown){refresh.shown=true;$('help').open=false;}
   renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
   window.__result=result;
 }
