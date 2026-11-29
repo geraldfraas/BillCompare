@@ -34,4 +34,4 @@ Put the text being amended in Original (a bill, or an earlier amendment) and the
 - Resolutions and other document types may read wrong; ask for samples.
 
 ## Tests
-`node tests/chain.test.mjs` (LB933 chain), `node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.
+`node tests/instructions.test.mjs` (amendment instruction forms), `node tests/chain.test.mjs` (LB933 chain), `node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.

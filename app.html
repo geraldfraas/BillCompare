@@ -874,10 +874,11 @@ function lineMap(m){
   return {lines,at};
 }
 const reOf=a=>new RegExp(qnorm(a).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,' {1,2}'),'g');
-function findIn(text,a,s,e){                              /* first occurrence of a that starts in [s,e) */
-  const re=reOf(a); let x; while((x=re.exec(text))){ if(x.index>=s&&x.index<e) return {start:x.index,end:x.index+x[0].length}; if(x.index>=e)break; re.lastIndex=x.index+1; }
-  return null;
+function findAll(text,a,s,e){                             /* every occurrence of a that starts in [s,e) */
+  const re=reOf(a), out=[]; let x; while((x=re.exec(text))){ if(x.index>=s&&x.index<e) out.push({start:x.index,end:x.index+x[0].length}); if(x.index>=e)break; re.lastIndex=x.index+1; }
+  return out;
 }
+const findIn=(text,a,s,e)=>findAll(text,a,s,e)[0]||null;
 /* edit one paragraph's runs: replace [start,end) with text (new text is underlined) */
 function spliceRuns(p,start,end,ins){
   const out=[]; let pos=0, placed=false;
@@ -909,15 +910,19 @@ function applyOps(P,ops){
     /* locate the lines */
     let region=null, note='';
     if(o.loc.sec!=null){                                    /* "Sec. 2, line 8": line 8 of the page where Section 2 is */
-      const cand=[]; for(let g=0;g<LM.lines.length;g++){const L=LM.lines[g]; if(secAt[L.para]===o.loc.sec){const f=findIn(texts[L.para],o.a,L.s,L.e); if(f)cand.push({g,para:L.para,f});}}
+      const cand=[]; for(let g=0;g<LM.lines.length;g++){const L=LM.lines[g]; if(secAt[L.para]===o.loc.sec){const fs=findAll(texts[L.para],o.a,L.s,L.e); if(fs.length)cand.push({g,para:L.para,f:fs[0],all:fs.length});}}
       const pl=[...LM.at.entries()]; const lineOf=g=>{const k=pl.find(([,v])=>v===g); return k?+k[0].split(':')[1]:-1;};
-      let hit=cand.find(c=>lineOf(c.g)===o.loc.l1); if(!hit&&cand.length===1){hit=cand[0];note=` (found on line ${lineOf(hit.g)}, not line ${o.loc.l1})`;}
+      const onLine=cand.filter(c=>lineOf(c.g)===o.loc.l1);
+      if(onLine.length&&onLine[0].all>1){failed.push({text:o.text,why:`\u201c${o.a}\u201d appears ${onLine[0].all} times on line ${o.loc.l1}, so the instruction does not say which`});continue;}
+      let hit=onLine[0]; if(!hit&&cand.length===1){hit=cand[0];note=` (found on line ${lineOf(hit.g)}, not line ${o.loc.l1})`;}
       if(!hit){failed.push({text:o.text,why:cand.length?`“${o.a}” is in section ${o.loc.sec} more than once and not on line ${o.loc.l1}`:`“${o.a}” not found in section ${o.loc.sec}`});continue;}
       region={para:hit.para,f:hit.f};
     }else{
       let g1=LM.at.get(o.loc.p1+':'+o.loc.l1), g2=LM.at.get(o.loc.p2+':'+o.loc.l2);
       if(g1==null||g2==null){failed.push({text:o.text,why:`page ${o.loc.p1}, line ${o.loc.l1} does not exist in the text`});continue;}
-      for(let g=g1;g<=g2&&!region;g++){const L=LM.lines[g], f=findIn(texts[L.para],o.a,L.s,L.e); if(f)region={para:L.para,f};}
+      const hits=[]; for(let g=g1;g<=g2;g++){const L=LM.lines[g]; for(const f of findAll(texts[L.para],o.a,L.s,L.e)) hits.push({para:L.para,f});}
+      if(hits.length>1){failed.push({text:o.text,why:`\u201c${o.a}\u201d appears ${hits.length} times on page ${o.loc.p1}, line ${o.loc.l1}${g2>g1?' to '+o.loc.l2:''}, so the instruction does not say which`});continue;}
+      if(hits.length) region=hits[0];
       if(!region){failed.push({text:o.text,why:`“${o.a}” not found on page ${o.loc.p1}, line ${o.loc.l1}${g2>g1?' to '+o.loc.l2:''}`});continue;}
     }
     const T=texts[region.para], {start,end}=region.f; let e;
