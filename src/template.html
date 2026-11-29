@@ -19,6 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot .drop{color:var(--muted);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .slot.filled .drop{display:none}
 .pick{background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:6px 12px}
+.doc+.doc{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
 .dname{font-weight:600}.dmeta{color:var(--muted);font-size:13px;word-break:break-all}
 .info.err{color:var(--err)}
 .link{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;font-size:13px;margin-top:2px;align-self:flex-start}
@@ -91,8 +92,8 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
       <input type="file" accept="application/pdf,.pdf" hidden></div>
     <button id="swap" title="Swap old and new">&#8644; Swap</button>
     <div class="slot" id="slot_new"><h2>Revised <em>(new)</em></h2>
-      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
-      <input type="file" accept="application/pdf,.pdf" hidden></div>
+      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here. For amendments, add one or several; they are applied in order.</span></div><div class="info"></div>
+      <input type="file" accept="application/pdf,.pdf" multiple hidden></div>
   </div>
   <div id="warn" hidden></div>
   <div id="note" hidden></div>

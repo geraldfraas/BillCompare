@@ -19,17 +19,18 @@ Drop the original draft in "Original (old)" and the later draft in "Revised (new
 - The cover page (title, "Introduced by ...") is compared as one more block.
 - Page and line numbers come from rebuilding the pagination exactly as the drafting system lays it out (see `src/layout.js`). Each loaded file is checked against its own PDF (lines per page); a mismatch shows a warning.
 
-## Bill and replacement amendment
-Put the bill in Original and an amendment that strikes the original sections (or everything after the enacting clause) and inserts new text in Revised. The instruction line, the bill's cover and the summary are left out and a note says so; the rest is compared like two drafts.
-
-## Amendment to an amendment
-Load the parent amendment (for example AM701) and the amendment that amends it (AM1024) in either slot. "Strike section N" is applied to the parent and the parent as it stands is compared with the parent as amended. Other instructions are listed and not applied.
+## Amendments
+Put the text being amended in Original (a bill, or an earlier amendment) and the amendment or amendments in Revised; several files can be added at once, in any order, and are applied in the order they amend each other.
+- A replacement amendment ("Strike the original sections and insert the following new sections") becomes the new text. Its instruction line, and the bill's cover and summary, are left out of the comparison.
+- Instruction amendments are applied: insert / strike / strike and insert after or before quoted words at a page and line, "strike beginning with ... through ...", and "Strike section N".
+- Floor amendments (typed without margin numbers) are read too; they add instructions to the amendment they name.
+- If an amendment's parent is not loaded (AM1024 amends AM701), the tool says which file to add. Instructions it cannot find or does not understand are listed under "Not applied", never guessed. The Revised side's page and line numbers are rebuilt as if the amendments were adopted.
 
 ## Not done yet
-- Amendments that edit the bill by page and line ("On page 2, line 27, strike ..."). Only replacement amendments are compared; the others are refused with an explanation.
+- Amendment instructions other than the ones listed above (for example "Renumber the remaining sections accordingly").
 - Moves of single paragraphs inside a section: they show as a delete and an insert.
 - Output as a redlined PDF or as drafter notations (`strike "x" and insert "y."`). NERedliner's `changeList` has the notation wording and can be added.
 - Resolutions and other document types may read wrong; ask for samples.
 
 ## Tests
-`node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.
+`node tests/chain.test.mjs` (LB933 chain), `node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.

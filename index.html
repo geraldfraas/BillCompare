@@ -19,6 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot .drop{color:var(--muted);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .slot.filled .drop{display:none}
 .pick{background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:6px 12px}
+.doc+.doc{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
 .dname{font-weight:600}.dmeta{color:var(--muted);font-size:13px;word-break:break-all}
 .info.err{color:var(--err)}
 .link{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;font-size:13px;margin-top:2px;align-self:flex-start}
@@ -91,8 +92,8 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
       <input type="file" accept="application/pdf,.pdf" hidden></div>
     <button id="swap" title="Swap old and new">&#8644; Swap</button>
     <div class="slot" id="slot_new"><h2>Revised <em>(new)</em></h2>
-      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here</span></div><div class="info"></div>
-      <input type="file" accept="application/pdf,.pdf" hidden></div>
+      <div class="drop"><button class="pick">Choose PDF</button><span>or drop it here. For amendments, add one or several; they are applied in order.</span></div><div class="info"></div>
+      <input type="file" accept="application/pdf,.pdf" multiple hidden></div>
   </div>
   <div id="warn" hidden></div>
   <div id="note" hidden></div>
@@ -698,7 +699,7 @@ function applyRefMap(sec,map){
 /* ---------- compare ---------- */
 function compareDocs(mo,mn){
   const ro=replacementInfo(mo), rn=replacementInfo(mn), replace=!!(ro||rn), notes=[];
-  if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${b.docType==='bill'?docIdOf(b):'the bill'} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
+  if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${docIdOf(b)} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
   const O=docSections(mo,{replace,skipFirst:!!ro}), N=docSections(mn,{replace,skipFirst:!!rn}), M=matchSections(O,N);
   const numMap=new Map(); for(const p of M.pairs) if(O[p.i].num!=null&&N[p.j].num!=null) numMap.set(O[p.i].num,N[p.j].num);
   for(const s of O) applyRefMap(s,numMap);
@@ -766,74 +767,260 @@ function compareDocs(mo,mn){
 
 const docIdOf=m=>m.docType==='amendment'?((m.running[0]||'The amendment')):(m.running[0]||'The bill');
 
-/* ---------- an amendment to a replacement amendment ("1. Strike section 1.") ----------
-   The parent is a replacement amendment (AM701 to LB89); the child amends it (AM1024, "Amendments to Standing Committee amendments, AM701").
-   Supported instructions: "Strike section N." / "Strike sections N and M." / "Strike sections N to M." Anything else is listed as not applied. */
-const secNums=txt=>{
-  const out=[]; for(const part of txt.replace(/\band\b/gi,',').split(',')){
-    const r=part.trim().match(/^(\d+)(?:\s*to\s*(\d+))?$/i); if(!r) return null;
-    for(let n=+r[1];n<=+(r[2]||r[1]);n++) out.push(n);
-  } return out;
-};
-function childOf(child,parent){                 /* does `child` amend `parent`? */
-  if(child.docType!=='amendment'||!replacementInfo(parent)||replacementInfo(child)) return false;
-  const ft=child.front.map(f=>f.t).join(' '), mm=ft.match(/Amendments to [^()]*amendments?,?\s*(AM\d+)|\(Amendments to[^)]*?(AM\d+)\)/i);
-  const target=mm&&(mm[1]||mm[2]); return !!target&&target.toUpperCase()===(parent.running[0]||'').toUpperCase()&&(child.running[1]||'')===(parent.running[1]||'');
-}
-function amendedModel(parent,child){
-  const txt=p=>p.runs.map(r=>r.t).join('').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
-  const strike=new Set(), applied=[], unsupported=[];
-  for(const p of child.paras){
-    const t=txt(p), m=t.match(/^\d+\.\s*Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*)\.?$/i), ns=m&&secNums(m[1].replace(/\.$/,''));
-    if(ns){ns.forEach(n=>strike.add(n));applied.push(t.replace(/^\d+\.\s*/,''));}
-    else if(/^\d+\.\s/.test(t)) unsupported.push(t.replace(/^\d+\.\s*/,''));
+/* A floor amendment is typed without margin line numbers, so extractModel does not apply. Read it as plain text. */
+function extractPlain(pages){
+  const lines=[], ids=[];
+  for(const pg of pages){
+    const rows=[]; for(const c of pg.chars.slice().sort((a,b)=>a.top-b.top||a.x0-b.x0)){const r=rows[rows.length-1]; if(r&&Math.abs(c.top-r.top)<1)r.cs.push(c); else rows.push({top:c.top,cs:[c]});}
+    for(const r of rows){
+      const cs=r.cs.sort((a,b)=>a.x0-b.x0); let t='',px=null; for(const c of cs){if(px!==null&&c.x0-px>2&&c.text!==' '&&!t.endsWith(' '))t+=' ';t+=c.text;px=c.x1;}
+      t=t.trim(); if(!t)continue;
+      if(r.top<50||r.top>750){ids.push(t);continue;}
+      lines.push(t);
+    }
   }
-  const have=new Set(); let cur=null; const paras=[];
-  parent.paras.forEach((p,i)=>{
-    const hm=i?txt(p).match(HEAD):null; if(hm)cur=+hm[1];
-    if(i&&hm)have.add(+hm[1]);
-    if(i&&cur!=null&&strike.has(cur)) return; paras.push(p);
-  });
-  const missing=[...strike].filter(n=>!have.has(n));
-  return {model:{...parent,paras},applied,unsupported,missing,struck:[...strike].filter(n=>have.has(n))};
+  const plain=lines.join(' ').replace(/\s+/g,' ').trim();
+  if(!/Floor Amendment/i.test(plain)) throw new Error('No numbered text lines were found. This tool reads bills and amendments from the legislature\u2019s drafting system.');
+  const hdr=ids.join(' '), id=(hdr.match(/FA\d+/)||[''])[0], bill=(plain.match(/Floor Amendment To\s+(LB\d+)/i)||hdr.match(/LB\d+/)||[''])[1]||(hdr.match(/LB\d+/)||[''])[0];
+  return {docType:'floor',running:[id,bill],front:[],paras:[],plain,layout:{},author:'',note:''};
+}
+
+/* ---------- amendments: apply their instructions to the text they amend ----------
+   Three kinds of amendment are understood:
+     replace  "1. Strike the original sections and insert the following new sections:"  (the amendment IS the new text; see replacementInfo)
+     instr    numbered instructions: "Strike section N." / "On page P, line L, after "x" insert "y"." / strike / strike and insert /
+              "strike beginning with "a" through "b""
+     floor    a floor amendment typed without margin numbers: "In AM2855, insert the following: a) Sec. 2, line 8 after "x" insert ..."
+              (it adds instructions to the amendment it names, so they are applied in that amendment's pass).
+   Page and line numbers in an instruction refer to the text being amended as it stands (the amendment as printed, or the bill), not to
+   the text after earlier instructions, so every instruction of one pass is located first and the edits are made afterwards. */
+const qnorm=s=>s.replace(/[\u201c\u201d\u201e]/g,'"').replace(/[\u2018\u2019]/g,"'").replace(/\u00a0/g,' ');
+const paraText=p=>p.runs.map(r=>r.t).join('');
+
+/* what an amendment document is, and which document it amends */
+function amendInfo(m){
+  const id=(m.running&&m.running[0])||'', ft=qnorm((m.front||[]).map(f=>f.t).join(' ')+' '+(m.plain||'').slice(0,300));
+  const tm=ft.match(/\((?:Floor )?Amendments?\s+to\s+(?:Standing Committee amendments?,?\s*)?(AM\d+|FA\d+)\)/i)||ft.match(/Amendments?\s+to\s+Standing Committee amendments?,?\s*(AM\d+)/i);
+  const info={id,target:tm?tm[1].toUpperCase():null,kind:'draft',ops:[],unsupported:[]};
+  if(m.docType==='floor'){
+    info.kind='floor';
+    const t=qnorm(m.plain), im=t.match(/In\s+(AM\d+|FA\d+)\s*,\s*insert the following:?\s*([\s\S]*)$/i);
+    if(im){info.target=im[1].toUpperCase(); parseFloorItems(im[2],info);} else info.unsupported.push(t.replace(/\s+/g,' ').slice(0,120));
+    return info;
+  }
+  if(m.docType!=='amendment') return info;
+  if(replacementInfo(m)){info.kind='replace';return info;}
+  info.kind='instr';
+  for(const p of m.paras){const t=qnorm(paraText(p)).replace(/\s+/g,' ').trim(); if(/^\d+\.\s/.test(t)) parseInstr(t.replace(/^\d+\.\s*/,''),info);}
+  return info;
+}
+const secList=txt=>{const out=[]; for(const part of txt.replace(/\band\b/gi,',').split(',')){const r=part.trim().match(/^(\d+)(?:\s*to\s*(\d+))?$/i); if(!r)return null; for(let n=+r[1];n<=+(r[2]||r[1]);n++)out.push(n);} return out;};
+function parseInstr(t,info){
+  let m=t.match(/^Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*?)\.?$/i), ns=m&&secList(m[1].replace(/\s*\.$/,''));
+  if(ns){info.ops.push({op:'strikeSections',nums:ns,text:t});return;}
+  m=t.match(/^On page (\d+),\s*lines?\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?(?:\s+through\s+page\s+(\d+),\s*line\s+(\d+))?,?\s*([\s\S]*)$/i);
+  if(m){
+    const loc={p1:+m[1],l1:+m[2],p2:m[4]?+m[4]:+m[1],l2:m[5]?+m[5]:(m[3]?+m[3]:+m[2])}, r=m[6].trim(); let x;
+    if((x=r.match(/^(after|before)\s+"([^"]+)"\s+insert\s+"([\s\S]*)"\.?$/i))) info.ops.push({op:'edit',how:x[1].toLowerCase(),loc,a:x[2],b:x[3],text:t});
+    else if((x=r.match(/^strike\s+"([^"]+)"\s+and\s+insert\s+"([\s\S]*)"\.?$/i))) info.ops.push({op:'edit',how:'replace',loc,a:x[1],b:x[2],text:t});
+    else if((x=r.match(/^strike\s+"([^"]+)"\.?$/i))) info.ops.push({op:'edit',how:'strike',loc,a:x[1],text:t});
+    else if((x=r.match(/^strike\s+beginning\s+with\s+"([^"]+)"\s+through\s+"([^"]+)"(?:\s+and\s+insert\s+"([\s\S]*)")?\.?$/i))) info.ops.push({op:'edit',how:'range',loc,a:x[1],a2:x[2],b:x[3]||'',text:t});
+    else info.unsupported.push(t);
+    return;
+  }
+  info.unsupported.push(t);
+}
+function parseFloorItems(body,info){
+  const parts=body.replace(/\s+/g,' ').split(/(?:^|[\s"])[a-z]\)\s+(?=Sec\.)/i).map(s=>s.trim()).filter(Boolean);
+  for(const it of parts){
+    const m=it.match(/^Sec\.\s*(\d+),\s*line\s*(\d+)\s+(after|before)\s+"([^"]+)"\s+insert\s+(?:the following:\s*)?"([\s\S]*)$/i);
+    if(!m){info.unsupported.push(it.slice(0,120));continue;}
+    const b=m[5].replace(/[".\s]+$/,'');          /* closing quotes of the item (and of the whole amendment) */
+    info.ops.push({op:'edit',how:m[3].toLowerCase(),loc:{sec:+m[1],l1:+m[2]},a:m[4],b,text:`Sec. ${m[1]}, line ${m[2]} ${m[3]} \u201c${m[4]}\u201d insert \u201c${b}\u201d`});
+  }
+}
+
+/* character range of every numbered line: global line -> {para,s,e}; plus (page,line) -> global line */
+function lineMap(m){
+  const lines=[]; m.paras.forEach((p,pi)=>{
+    let off=0; for(const L of wrapPara(p)){
+      let s=null,e=off; for(const tk of L.toks){off+=tk.gap.length; if(s===null)s=off; off+=tk.cells.length; e=off;}
+      lines.push({para:pi,s:s===null?off:s,e});
+    }});
+  const at=new Map(); let g=0; for(const pg of layout(m)) for(const L of pg.lines){at.set(pg.n+':'+L.num,g);g++;}
+  return {lines,at};
+}
+const reOf=a=>new RegExp(qnorm(a).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,' {1,2}'),'g');
+function findIn(text,a,s,e){                              /* first occurrence of a that starts in [s,e) */
+  const re=reOf(a); let x; while((x=re.exec(text))){ if(x.index>=s&&x.index<e) return {start:x.index,end:x.index+x[0].length}; if(x.index>=e)break; re.lastIndex=x.index+1; }
+  return null;
+}
+/* edit one paragraph's runs: replace [start,end) with text (new text is underlined) */
+function spliceRuns(p,start,end,ins){
+  const out=[]; let pos=0, placed=false;
+  const put=(t,r)=>{if(t)out.push({t,b:!!r.b,u:!!r.u,s:!!r.s,r:!!r.r});};
+  const mk=()=>{if(!placed&&ins){out.push({t:ins,b:false,u:true,s:false,r:false});} placed=true;};
+  for(const r of p.runs){
+    const a=pos,b=pos+r.t.length; pos=b;
+    if(b<=start){put(r.t,r);continue;} if(a>=end&&placed){put(r.t,r);continue;}
+    if(a<start)put(r.t.slice(0,start-a),r);
+    mk();
+    if(b>end)put(r.t.slice(end-a),r);
+  }
+  mk();
+  const m=[]; for(const r of out){const l=m[m.length-1]; if(l&&l.b===r.b&&l.u===r.u&&l.s===r.s&&l.r===r.r)l.t+=r.t; else m.push(r);} p.runs=m;
+}
+
+/* apply a list of ops to model P (not changed); returns {model,applied,failed} */
+function applyOps(P,ops){
+  const LM=lineMap(P), texts=P.paras.map(paraText), applied=[], failed=[], edits=[], drop=new Set();
+  const secAt=[]; let cur=null; P.paras.forEach((p,i)=>{const h=i&&qnorm(texts[i]).trim().match(HEAD); if(h)cur=+h[1]; secAt.push(cur);});
+  for(const o of ops){
+    if(o.op==='strikeSections'){
+      const have=new Set(secAt.filter(x=>x!=null)), miss=o.nums.filter(n=>!have.has(n));
+      if(miss.length){failed.push({text:o.text,why:`section${miss.length===1?'':'s'} ${miss.join(', ')} not found`});continue;}
+      P.paras.forEach((p,i)=>{if(i&&secAt[i]!=null&&o.nums.includes(secAt[i]))drop.add(i);}); applied.push(o.text); continue;
+    }
+    /* locate the lines */
+    let region=null, note='';
+    if(o.loc.sec!=null){                                    /* "Sec. 2, line 8": line 8 of the page where Section 2 is */
+      const cand=[]; for(let g=0;g<LM.lines.length;g++){const L=LM.lines[g]; if(secAt[L.para]===o.loc.sec){const f=findIn(texts[L.para],o.a,L.s,L.e); if(f)cand.push({g,para:L.para,f});}}
+      const pl=[...LM.at.entries()]; const lineOf=g=>{const k=pl.find(([,v])=>v===g); return k?+k[0].split(':')[1]:-1;};
+      let hit=cand.find(c=>lineOf(c.g)===o.loc.l1); if(!hit&&cand.length===1){hit=cand[0];note=` (found on line ${lineOf(hit.g)}, not line ${o.loc.l1})`;}
+      if(!hit){failed.push({text:o.text,why:cand.length?`\u201c${o.a}\u201d is in section ${o.loc.sec} more than once and not on line ${o.loc.l1}`:`\u201c${o.a}\u201d not found in section ${o.loc.sec}`});continue;}
+      region={para:hit.para,f:hit.f};
+    }else{
+      let g1=LM.at.get(o.loc.p1+':'+o.loc.l1), g2=LM.at.get(o.loc.p2+':'+o.loc.l2);
+      if(g1==null||g2==null){failed.push({text:o.text,why:`page ${o.loc.p1}, line ${o.loc.l1} does not exist in the text`});continue;}
+      for(let g=g1;g<=g2&&!region;g++){const L=LM.lines[g], f=findIn(texts[L.para],o.a,L.s,L.e); if(f)region={para:L.para,f};}
+      if(!region){failed.push({text:o.text,why:`\u201c${o.a}\u201d not found on page ${o.loc.p1}, line ${o.loc.l1}${g2>g1?' to '+o.loc.l2:''}`});continue;}
+    }
+    const T=texts[region.para], {start,end}=region.f; let e;
+    const pn=/[,;:.)]/;
+    if(o.how==='after'){const sp=(T[end-1]===' '||pn.test(o.b[0]))?'':' ', tail=(end<T.length&&!/[\s,;:.)]/.test(T[end]))?' ':''; e={para:region.para,start:end,end,ins:sp+o.b+tail};}
+    else if(o.how==='before'){const lead=(start>0&&!/[\s(]/.test(T[start-1]))?' ':''; e={para:region.para,start,end:start,ins:lead+o.b+' '};}
+    else if(o.how==='replace') e={para:region.para,start,end,ins:o.b};
+    else if(o.how==='strike') e={para:region.para,start,end,ins:'',clean:true};
+    else{   /* range */
+      const re=reOf(o.a2); re.lastIndex=start; let x; while((x=re.exec(T))&&x.index<end)re.lastIndex=x.index+1;
+      const r2=reOf(o.a2); r2.lastIndex=start; const y=r2.exec(T);
+      if(!y){failed.push({text:o.text,why:`\u201c${o.a2}\u201d not found after \u201c${o.a}\u201d in the same paragraph`});continue;}
+      e={para:region.para,start,end:y.index+y[0].length,ins:o.b,clean:!o.b};
+    }
+    edits.push(e); applied.push(o.text+note);
+  }
+  /* overlapping edits in one paragraph are a conflict */
+  edits.sort((a,b)=>a.para-b.para||b.start-a.start);
+  for(let i=1;i<edits.length;i++) if(edits[i].para===edits[i-1].para&&edits[i].end>edits[i-1].start){failed.push({text:'two instructions change the same words',why:'they overlap'});edits.splice(i,1);i--;}
+  const paras=P.paras.map(p=>({style:p.style,runs:p.runs.map(r=>({...r}))}));
+  for(const e of edits){
+    spliceRuns(paras[e.para],e.start,e.end,e.ins);
+    if(e.clean){const p=paras[e.para]; const t=paraText(p).replace(/ {2,}(?! )/g,m=>m).replace(/(?<=[^.]) {2,}/g,' ').replace(/ +([,;:.])/g,'$1'); if(t!==paraText(p)) p.runs=[{t,b:false,u:false,s:false,r:false}];}
+  }
+  return {model:{...P,paras:paras.filter((p,i)=>!drop.has(i))},applied,failed};
+}
+
+/* ---------- a stack of amendments, applied in order to the Original ----------
+   docs: [{model,name}]. Replacement amendments become the current text; instruction and floor amendments edit it. */
+function applyStack(base,docs){
+  const infos=docs.map(d=>({d,i:amendInfo(d.model)})), ids=new Set(infos.map(x=>x.i.id)), steps=[], warns=[], failed=[], unsupported=[], mismatch=[];
+  /* order: an amendment comes after the one it amends */
+  const left=infos.slice(), ordered=[];
+  while(left.length){
+    const k=left.findIndex(x=>!x.i.target||!left.some(y=>y!==x&&y.i.id===x.i.target)); const x=left.splice(k<0?0:k,1)[0]; ordered.push(x);
+  }
+  let cur=base, curId=(base.running&&base.running[0])||'';
+  for(let k=0;k<ordered.length;k++){
+    const {d,i}=ordered[k];
+    if(i.kind==='replace'){cur=d.model; curId=i.id; steps.push({id:i.id,desc:['replaces the text with its own ('+i.id+')']});continue;}
+    if(i.kind==='draft'){warns.push(`${i.id||d.name} is not an amendment this tool can apply.`);continue;}
+    /* one pass: this amendment's instructions and those of floor amendments that amend it */
+    const group=[{d,i}]; for(let j=k+1;j<ordered.length;j++) if(ordered[j].i.kind==='floor'&&ordered[j].i.target===i.id){group.push(ordered.splice(j,1)[0]);j--;}
+    if(i.target&&curId&&i.target!==curId&&!/^LB\d+$/.test(i.target)) mismatch.push({id:i.id,target:i.target,cur:curId});
+    const ops=group.flatMap(g=>g.i.ops), un=group.flatMap(g=>g.i.unsupported.map(t=>({id:g.i.id,text:t})));
+    const r=applyOps(cur,ops); cur=r.model;
+    steps.push({id:group.map(g=>g.i.id).join(' + '),desc:r.applied});
+    r.failed.forEach(f=>failed.push({id:i.id,...f})); un.forEach(u=>unsupported.push(u));
+  }
+  return {model:cur,steps,warns,failed,unsupported,mismatch,changed:cur!==base};
+}
+
+/* ---------- what to compare ----------
+   O: the model in the Original slot; Ns: the models in the Revised slot (one or several).
+   One bill or amendment against another is compared as two drafts. Otherwise the Revised files are amendments and are applied, in the
+   order they amend each other, to the Original; the result is compared with the Original.
+   Returns {mode,old,new,notes,warns,block}. */
+const modelId=m=>(m.running&&m.running[0])||'';
+const modelOf=m=>(m.docType==='amendment'||m.docType==='floor')?(m.running&&m.running[1])||'':modelId(m);
+const clip=(t,n)=>t.length>n?t.slice(0,n-1)+'\u2026':t;
+function planCompare(O,Ns){
+  const plan={mode:'drafts',old:O,new:Ns[0],notes:[],warns:[],block:null};
+  const kinds=Ns.map(m=>amendInfo(m).kind);
+  if(Ns.length===1&&(kinds[0]==='draft'||kinds[0]==='replace'||modelId(Ns[0])===modelId(O))) return plan;
+  plan.mode='stack';
+  const st=applyStack(O,Ns.map(m=>({model:m,name:modelId(m)})));
+  if(st.mismatch.length){
+    const x=st.mismatch[0]; plan.block=`${x.id} amends ${x.target}, but the text it would be applied to here is ${x.cur||'the Original'}. Add ${x.target} (and any amendment between them) too: put the text being amended in Original and the amendments in Revised.`;
+    return plan;
+  }
+  if(!st.changed){
+    const why=[...st.failed.map(f=>`\u201c${clip(f.text,80)}\u201d (${f.why})`),...st.unsupported.map(u=>`\u201c${clip(u.text,80)}\u201d (not understood)`)];
+    plan.block='None of the amendment instructions could be applied to the Original'+(why.length?': '+why.join('; ')+'.':'.')+' Only instructions of the form strike / insert / strike and insert after or before quoted words at a page and line, and \u201cStrike section N\u201d, are applied so far.'; return plan;
+  }
+  plan.new=st.model;
+  plan.notes.push('The Revised side is the Original with these applied, in order: '+st.steps.map(s=>`${s.id} (${s.desc.length===1&&/^replaces/.test(s.desc[0])?'replaces the text':s.desc.length+' instruction'+(s.desc.length===1?'':'s')})`).join('; ')+'. Page and line numbers on the Revised side are rebuilt as if the amendments were adopted; sections are not renumbered.');
+  for(const f of st.failed) plan.warns.push(`Not applied: \u201c${clip(f.text,100)}\u201d (${f.why}).`);
+  for(const u of st.unsupported) plan.warns.push(`Not applied, instruction not understood${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d.`);
+  for(const w of st.warns) plan.warns.push(w);
+  return plan;
 }
 
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
-const APP_VERSION='3789eed \u00b7 2026-11-28';
-const docs={old:null,new:null};            /* {name,size,model,pages,warns[]} */
+const APP_VERSION='3789eed+edited \u00b7 2026-11-28';
+const docs={old:null,news:[]};            /* {name,size,model,pages,warns[],lay} ; the Revised slot holds one or several files */
 let result=null;
 
 const nums=pages=>pages.map(pg=>new Set(pg.chars.filter(x=>x.x1<=90&&x.top>=55&&x.top<=750&&/\d/.test(x.text)).map(x=>Math.round(x.top))).size);
-const docId=m=>m.docType==='amendment'?((m.running[0]||'Amendment')+(m.running[1]?' to '+m.running[1]:'')):(m.running[0]||'Document');
-const TYPE={bill:'Bill',amendment:'Amendment',other:'Document'};
+const docId=m=>(m.docType==='amendment'||m.docType==='floor')?((m.running[0]||'Amendment')+(m.running[1]?' to '+m.running[1]:'')):(m.running[0]||'Document');
+const TYPE={bill:'Bill',amendment:'Amendment',floor:'Floor amendment',other:'Document'};
 
 async function readFile(file){
-  const u8=new Uint8Array(await file.arrayBuffer()), pages=await PDFR.readAll(u8), model=extractModel(pages), warns=[];
-  const lay=layout(model).map(p=>p.lines.length), src=nums(pages);
-  if(lay.length!==src.length||lay.some((n,i)=>n!==src[i])) warns.push(`Rebuilt pagination (${lay.join(', ')} lines per page) differs from the PDF (${src.join(', ')}), so page and line numbers may be off.`);
-  if(model.docType==='other') warns.push('This does not look like a bill or an amendment from the drafting system.');
+  const u8=new Uint8Array(await file.arrayBuffer()), pages=await PDFR.readAll(u8), warns=[]; let model, lay=[];
+  try{ model=extractModel(pages); }catch(e){ model=extractPlain(pages); }      /* a floor amendment has no margin numbers */
+  if(model.docType!=='floor'){
+    lay=layout(model).map(p=>p.lines.length); const src=nums(pages);
+    if(lay.length!==src.length||lay.some((n,i)=>n!==src[i])) warns.push(`Rebuilt pagination (${lay.join(', ')} lines per page) differs from the PDF (${src.join(', ')}), so page and line numbers may be off.`);
+    if(model.docType==='other') warns.push('This does not look like a bill or an amendment from the drafting system.');
+  }
   return {name:file.name,size:file.size,model,pages,warns,lay};
 }
-async function setDoc(which,file){
-  const slot=$('slot_'+which), info=slot.querySelector('.info'); info.textContent='Reading\u2026'; info.className='info';
-  try{ docs[which]=await readFile(file); }
-  catch(e){ docs[which]=null; info.textContent='Could not read this file: '+(e&&e.message||e); info.className='info err'; refresh(); return; }
-  refresh();
+async function addDocs(which,files){
+  const slot=$('slot_'+which), info=slot.querySelector('.info'), list=files.filter(f=>f);
+  if(!list.length) return; info.textContent='Reading\u2026'; info.className='info'; const errs=[];
+  for(const f of (which==='old'?list.slice(0,1):list)){
+    try{ const d=await readFile(f); if(which==='old')docs.old=d; else{ docs.news=docs.news.filter(x=>!(x.name===d.name&&x.size===d.size)); docs.news.push(d); } }
+    catch(e){ errs.push(`${f.name}: ${e&&e.message||e}`); }
+  }
+  refresh(); if(errs.length){info.className='info err'; info.textContent='Could not read: '+errs.join(' ');}
 }
-function clearDoc(which){docs[which]=null; refresh();}
-function swap(){[docs.old,docs.new]=[docs.new,docs.old]; refresh();}
+function removeDoc(which,d){ if(which==='old')docs.old=null; else docs.news=docs.news.filter(x=>x!==d); refresh(); }
+function swap(){ if(docs.news.length>1)return; const o=docs.old, n=docs.news[0]||null; docs.old=n; docs.news=o?[o]:[]; refresh(); }
 
 function slotInfo(which){
-  const slot=$('slot_'+which), info=slot.querySelector('.info'), d=docs[which];
-  slot.classList.toggle('filled',!!d);
-  if(!d){ if(!info.classList.contains('err')){info.textContent='';} return; }
+  const slot=$('slot_'+which), info=slot.querySelector('.info'), list=which==='old'?(docs.old?[docs.old]:[]):docs.news;
+  slot.classList.toggle('filled',list.length>0);
+  if(!list.length){ if(!info.classList.contains('err')){info.textContent='';} return; }
   info.className='info'; info.textContent='';
-  const t=el('div','dname',docId(d.model)); info.appendChild(t);
-  info.appendChild(el('div','dmeta',`${TYPE[d.model.docType]} \u00b7 ${d.lay.length} page${d.lay.length===1?'':'s'} \u00b7 ${d.lay[0]} numbered line${d.lay[0]===1?'':'s'} on page 1 \u00b7 ${d.name}`));
-  const x=el('button','link','Remove'); x.onclick=()=>clearDoc(which); info.appendChild(x);
+  for(const d of list){
+    const box=el('div','doc'); box.appendChild(el('div','dname',docId(d.model)));
+    const pgs=d.model.docType==='floor'?d.pages.length:d.lay.length;
+    box.appendChild(el('div','dmeta',`${TYPE[d.model.docType]} \u00b7 ${pgs} page${pgs===1?'':'s'}${d.model.docType==='floor'?'':` \u00b7 ${d.lay[0]} numbered line${d.lay[0]===1?'':'s'} on page 1`} \u00b7 ${d.name}`));
+    const x=el('button','link','Remove'); x.onclick=()=>removeDoc(which,d); box.appendChild(x); info.appendChild(box);
+  }
 }
+
 
 function fmtRange(a,b){
   if(!a) return '';
@@ -952,44 +1139,22 @@ function renderStats(){
     if(s[k])b.appendChild(stat(l.includes('|')?l.split('|')[s[k]===1?0:1]:l,s[k],c));
 }
 
-/* A bill and an amendment that does not replace the bill's text cannot be compared: its instructions (strike, insert at a page and line,
-   or edits to another amendment) are not applied, so the comparison would only show the amendment's few words against the whole bill. */
-function amendPair(){
-  const O=docs.old, N=docs.new; if(!O||!N) return null;
-  for(const [par,chi] of [[O,N],[N,O]]) if(childOf(chi.model,par.model)){
-    const am=amendedModel(par.model,chi.model); am.parent=par; am.child=chi; am.swapped=par===N; return am;
-  }
-  return null;
+/* A bill and an amendment that does not replace the bill's text cannot be compared as two drafts: its few words would be set against the whole bill. */
+function blockReason(O,N){
+  const mixed=O.docType!==N.docType&&O.docType!=='other'&&N.docType!=='other';
+  if(!mixed||replacementInfo(O)||replacementInfo(N)) return null;
+  const am=O.docType==='amendment'?O:N, bill=O.docType==='amendment'?N:O;
+  return `${docId(am)} does not replace the text of ${docId(bill)}. Put the text being amended in Original and the amendment in Revised, and it will be applied; the other way round cannot be compared.`;
 }
-function blockReason(){
-  const O=docs.old, N=docs.new; if(!O||!N) return null;
-  const ap=amendPair();
-  if(ap){
-    if(ap.unsupported.length) return `${docId(ap.child.model)} amends ${docId(ap.parent.model)}, but it contains instructions this tool does not apply yet: ${ap.unsupported.map(x=>'\u201c'+(x.length>80?x.slice(0,79)+'\u2026':x)+'\u201d').join('; ')}. Only \u201cStrike section N\u201d can be applied to an amendment so far.`;
-    if(ap.missing.length) return `${docId(ap.child.model)} strikes section${ap.missing.length===1?'':'s'} ${ap.missing.join(', ')}, which ${ap.missing.length===1?'is':'are'} not in ${docId(ap.parent.model)}. Check that these are the right two files.`;
-    return null;
-  }
-  const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
-  if(!mixed||replacementInfo(O.model)||replacementInfo(N.model)) return null;
-  const am=(O.model.docType==='amendment'?O:N).model, bill=(O.model.docType==='amendment'?N:O).model;
-  const to=am.front.map(f=>f.t).join(' ').match(/Amendments to [^(]*amendments?,?\s*(AM\d+)/i)||am.front.map(f=>f.t).join(' ').match(/\((Amendments to [^)]*)\)/i);
-  const text=am.paras.map(p=>p.runs.map(r=>r.t).join('')).join(' ').replace(/\s+/g,' ').trim();
-  return `${docId(am)} does not replace the text of ${docId(bill)}: it edits it by instruction (\u201c${text.length>90?text.slice(0,89)+'\u2026':text}\u201d), which this tool does not apply yet. `+
-    (to?`It is also an amendment to another amendment (${/^AM\d+$/i.test(to[1])?to[1]:to[1].replace(/^Amendments to /i,'')}), which would be needed to see its effect on the bill. `:'')+
-    'Only amendments that strike the original sections or everything after the enacting clause and insert new text can be compared with a bill. To compare two drafts of the same amendment, load both in the two slots.';
-}
-function warnings(){
-  const w=[], O=docs.old, N=docs.new;
-  for(const [k,d] of [['Original',O],['Revised',N]]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
-  if(O&&N){
-    const mixed=O.model.docType!==N.model.docType&&O.model.docType!=='other'&&N.model.docType!=='other';
-    if(!blockReason()){
-      if(amendPair()&&amendPair().swapped) w.push('The amendment to the amendment is in the Original (old) slot. The comparison is shown the right way round: the amendment as it stands against the amendment as amended.');
-    if(mixed&&O.model.docType==='amendment') w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
-      const key=m=>m.docType==='amendment'?m.running[1]:m.running[0];
-      if(key(O.model)&&key(N.model)&&key(O.model)!==key(N.model)) w.push(`These look like different documents (${key(O.model)} and ${key(N.model)}).`);
-    }
-    if(O.name===N.name&&O.size===N.size) w.push('Both slots hold the same file.');
+function warnings(plan){
+  const w=[], O=docs.old, N=docs.news;
+  for(const [k,d] of [['Original',O],...N.map(d=>['Revised',d])]) if(d) for(const x of d.warns) w.push(`${k}: ${x}`);
+  if(O&&N.length){
+    const key=m=>modelOf(m);
+    for(const d of N) if(key(O.model)&&key(d.model)&&key(O.model)!==key(d.model)) w.push(`${docId(d.model)} and ${docId(O.model)} look like different documents (${key(d.model)} and ${key(O.model)}).`);
+    if(N.length===1&&O.name===N[0].name&&O.size===N[0].size) w.push('Both slots hold the same file.');
+    if(plan&&plan.mode==='drafts'&&O.model.docType==='amendment'&&N[0].model.docType==='bill'&&replacementInfo(O.model)) w.push('The amendment is in the Original (old) slot and the bill in the Revised (new) slot, so the result reads backwards. Use Swap to put the bill first.');
+    if(plan) for(const x of plan.warns) w.push(x);
   }
   if(result&&result.extra) w.push(`The amendment has ${result.extra} other numbered instruction${result.extra===1?'':'s'} besides the replacement text; they are not applied.`);
   const b=$('warn'); b.textContent=''; b.hidden=!w.length; w.forEach(x=>b.appendChild(el('p',null,x)));
@@ -997,19 +1162,21 @@ function warnings(){
 
 function refresh(){
   slotInfo('old'); slotInfo('new');
-  const ready=docs.old&&docs.new;
-  $('swap').disabled=!(docs.old||docs.new); $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
-  if(!ready){result=null; warnings(); $('note').hidden=true;
-    $('hint').textContent=(!docs.old&&!docs.new)?'Add the original draft and the revised draft. They are compared as soon as both are in.':`Add the ${docs.old?'revised (new)':'original (old)'} draft to compare.`;
+  const ready=docs.old&&docs.news.length;
+  $('swap').disabled=!(docs.old||docs.news.length)||docs.news.length>1; $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
+  if(!ready){result=null; warnings(null); $('note').hidden=true;
+    $('hint').textContent=(!docs.old&&!docs.news.length)?'Add the original draft and the revised draft. They are compared as soon as both are in. To see what amendments do, put the bill or amendment being amended in Original and the amendment(s) in Revised.':`Add the ${docs.old?'revised (new)':'original (old)'} ${docs.old?'draft or amendment(s)':'draft'} to compare.`;
     return;}
-  const why=blockReason();
-  if(why){result=null; warnings(); $('note').hidden=true; $('work').hidden=true; $('bar').hidden=true; $('hint').hidden=false; $('hint').textContent=why; return;}
-  const ap=amendPair();
-  try{ result=ap?compareDocs(ap.parent.model,ap.model):compareDocs(docs.old.model,docs.new.model);
-    if(ap){const c=docId(ap.child.model), pd=docId(ap.parent.model); result.notes=[`${c} amends ${pd} (${ap.applied.join('; ').replace(/\.$/,'')}). Compared: ${pd} as it stands, against ${pd} as amended by ${c}. Page and line numbers in the amended text are rebuilt as if the amendment were adopted; sections are not renumbered.`];}
+  const blocked=m=>{result=null; warnings(null); $('note').hidden=true; $('work').hidden=true; $('bar').hidden=true; $('hint').hidden=false; $('hint').textContent=m;};
+  let plan;
+  try{
+    plan=planCompare(docs.old.model,docs.news.map(d=>d.model));
+    if(!plan.block&&plan.mode==='drafts') plan.block=blockReason(plan.old,plan.new);
+    if(plan.block){blocked(plan.block);return;}
+    result=compareDocs(plan.old,plan.new); result.notes=plan.mode==='stack'?plan.notes:result.notes;
   }
   catch(e){ $('warn').hidden=false; $('warn').appendChild(el('p',null,'The comparison failed: '+(e&&e.message||e))); $('work').hidden=true; $('bar').hidden=true; return; }
-  warnings(); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
+  warnings(plan); const nb=$('note'); nb.textContent=''; nb.hidden=!result.notes.length; result.notes.forEach(x=>nb.appendChild(el('p',null,x)));
   renderStats(); renderRows(); buildItems(); cur=-1; window.scrollTo(0,0);
   window.__result=result;
 }
@@ -1018,10 +1185,10 @@ function wire(){
   for(const which of ['old','new']){
     const slot=$('slot_'+which), inp=slot.querySelector('input');
     slot.querySelector('.pick').onclick=()=>inp.click();
-    inp.onchange=()=>{if(inp.files[0])setDoc(which,inp.files[0]); inp.value='';};
+    inp.onchange=()=>{addDocs(which,[...inp.files]); inp.value='';};
     slot.addEventListener('dragover',e=>{e.preventDefault();slot.classList.add('over');});
     slot.addEventListener('dragleave',()=>slot.classList.remove('over'));
-    slot.addEventListener('drop',e=>{e.preventDefault();slot.classList.remove('over');const f=e.dataTransfer.files[0]; if(f)setDoc(which,f);});
+    slot.addEventListener('drop',e=>{e.preventDefault();slot.classList.remove('over');addDocs(which,[...e.dataTransfer.files]);});
   }
   addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
   $('swap').onclick=swap;
@@ -1033,6 +1200,6 @@ function wire(){
   refresh();
 }
 wire();
-window.__bc={docs,setDoc,compareDocs,swap,refresh};
+window.__bc={docs,addDocs,compareDocs,planCompare,swap,refresh};
 </script>
 </body></html>

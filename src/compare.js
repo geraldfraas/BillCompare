@@ -173,7 +173,7 @@ function applyRefMap(sec,map){
 /* ---------- compare ---------- */
 function compareDocs(mo,mn){
   const ro=replacementInfo(mo), rn=replacementInfo(mn), replace=!!(ro||rn), notes=[];
-  if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${b.docType==='bill'?docIdOf(b):'the bill'} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
+  if(replace){const r=rn||ro, a=rn?mn:mo, b=rn?mo:mn; notes.push(`${docIdOf(a)} replaces the text of ${docIdOf(b)} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
   const O=docSections(mo,{replace,skipFirst:!!ro}), N=docSections(mn,{replace,skipFirst:!!rn}), M=matchSections(O,N);
   const numMap=new Map(); for(const p of M.pairs) if(O[p.i].num!=null&&N[p.j].num!=null) numMap.set(O[p.i].num,N[p.j].num);
   for(const s of O) applyRefMap(s,numMap);
@@ -240,35 +240,3 @@ function compareDocs(mo,mn){
 }
 
 const docIdOf=m=>m.docType==='amendment'?((m.running[0]||'The amendment')):(m.running[0]||'The bill');
-
-/* ---------- an amendment to a replacement amendment ("1. Strike section 1.") ----------
-   The parent is a replacement amendment (AM701 to LB89); the child amends it (AM1024, "Amendments to Standing Committee amendments, AM701").
-   Supported instructions: "Strike section N." / "Strike sections N and M." / "Strike sections N to M." Anything else is listed as not applied. */
-const secNums=txt=>{
-  const out=[]; for(const part of txt.replace(/\band\b/gi,',').split(',')){
-    const r=part.trim().match(/^(\d+)(?:\s*to\s*(\d+))?$/i); if(!r) return null;
-    for(let n=+r[1];n<=+(r[2]||r[1]);n++) out.push(n);
-  } return out;
-};
-function childOf(child,parent){                 /* does `child` amend `parent`? */
-  if(child.docType!=='amendment'||!replacementInfo(parent)||replacementInfo(child)) return false;
-  const ft=child.front.map(f=>f.t).join(' '), mm=ft.match(/Amendments to [^()]*amendments?,?\s*(AM\d+)|\(Amendments to[^)]*?(AM\d+)\)/i);
-  const target=mm&&(mm[1]||mm[2]); return !!target&&target.toUpperCase()===(parent.running[0]||'').toUpperCase()&&(child.running[1]||'')===(parent.running[1]||'');
-}
-function amendedModel(parent,child){
-  const txt=p=>p.runs.map(r=>r.t).join('').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
-  const strike=new Set(), applied=[], unsupported=[];
-  for(const p of child.paras){
-    const t=txt(p), m=t.match(/^\d+\.\s*Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*)\.?$/i), ns=m&&secNums(m[1].replace(/\.$/,''));
-    if(ns){ns.forEach(n=>strike.add(n));applied.push(t.replace(/^\d+\.\s*/,''));}
-    else if(/^\d+\.\s/.test(t)) unsupported.push(t.replace(/^\d+\.\s*/,''));
-  }
-  const have=new Set(); let cur=null; const paras=[];
-  parent.paras.forEach((p,i)=>{
-    const hm=i?txt(p).match(HEAD):null; if(hm)cur=+hm[1];
-    if(i&&hm)have.add(+hm[1]);
-    if(i&&cur!=null&&strike.has(cur)) return; paras.push(p);
-  });
-  const missing=[...strike].filter(n=>!have.has(n));
-  return {model:{...parent,paras},applied,unsupported,missing,struck:[...strike].filter(n=>have.has(n))};
-}

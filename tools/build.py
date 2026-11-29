@@ -13,7 +13,7 @@ import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
-ORDER = ["layout.js", "reader.js", "model.js", "myers.js", "compare.js", "ui.js"]
+ORDER = ["layout.js", "reader.js", "model.js", "myers.js", "compare.js", "plain.js", "amend.js", "ui.js"]
 RESET = ("html{box-sizing:border-box}body{margin:0;padding:0}img{max-width:100%}"
          "[hidden]:not([hidden=until-found i]){display:none!important}")
 
