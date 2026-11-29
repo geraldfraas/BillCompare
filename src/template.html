@@ -59,6 +59,8 @@ mark.hot,.pil.hot,.gap.hot{outline:2px solid var(--accent)}
 .gap.ins{background:#2e9b52}.gap.del{background:#d33}
 .flash{animation:fl 1.6s ease-out}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--flash);background-color:var(--flash)}100%{box-shadow:0 0 0 4px transparent}}
+.more{display:inline-block;margin:2px 0;background:var(--hatch);border:1px dashed var(--line);border-radius:10px;color:var(--muted);padding:0 10px;font-size:12px}
+.more:hover{color:var(--fg);border-color:var(--accent)}
 .cell.empty{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;min-height:50px}
 .row.added .cell.new,.row.removed .cell.old{box-shadow:inset 4px 0 0 var(--ins-fg)}
 .row.removed .cell.old{box-shadow:inset 4px 0 0 var(--del-fg)}
@@ -103,6 +105,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
     <div class="legend"><mark class="del">deleted</mark><mark class="ins">inserted</mark><span><span class="pil ins">&para;</span>paragraph break</span><span><s>struck</s> in the draft itself</span></div>
     <div class="ctl"><button id="prev" title="Previous change (k)">&#9650; Prev</button><button id="next" title="Next change (j)">Next &#9660;</button>
       <label title="The cover page, the bill summary and the &ldquo;Be it enacted&rdquo; clause"><input type="checkbox" id="stdSkip" checked> Ignore standard language</label>
+      <label title="Otherwise a long changed section shows each change with the sentence before and after it"><input type="checkbox" id="fullText"> Show whole changed sections</label>
       <label><input type="checkbox" id="showAll"> Show unchanged sections</label></div>
   </div>
   <main class="work" id="work" hidden>

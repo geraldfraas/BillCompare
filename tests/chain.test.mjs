@@ -16,3 +16,19 @@ ok('FA1187 alone is refused: it amends AM2855, which is not loaded',()=>assert.m
 ok('whole chain from the bill, files in any order',()=>{const r=cmp('LB933',['FA1187','AM2855','AM2602','AM2192']); assert.ok(!r.block); assert.equal(r.w.length,0); assert.match(r.n.join(' '),/AM2192 \(replaces the text\); AM2602 \(replaces the text\); AM2855 \+ FA1187 \(3 instructions\)/);});
 ok('the same final text whether AM2602 is loaded last or first',()=>{const a=cmp('LB933',['AM2192','AM2602','AM2855','FA1187']), b=cmp('LB933',['FA1187','AM2602','AM2855','AM2192']); assert.equal(JSON.stringify(a.s),JSON.stringify(b.s));});
 ok('AM2602 vs AM2192 (replacement amending replacement) compares as drafts',()=>{const r=cmp('AM2192',['AM2602']); assert.equal(r.mode,'drafts'); assert.ok(r.s.total>0); assert.match(r.n[0],/AM2602 replaces the text of AM2192/);});
+
+// --- Renumber the remaining sections accordingly (synthetic amendment on LB966; needs LB966.pdf in $BILLS, default /mnt/user-data/uploads)
+const bd=process.env.BILLS||'/mnt/user-data/uploads';
+if(fs.existsSync(bd+'/LB966.pdf')){
+  c.M.LB966=(await c.loadPDF(bd+'/LB966.pdf')).m;
+  const am=txts=>({docType:'amendment',running:['AM9999','LB966'],front:[],paras:txts.map(t=>({style:'indent',runs:[{t,b:false,u:false,s:false,r:false}]})),layout:{}});
+  c.AMS=am(['1. Strike section 3.','2. Renumber the remaining sections accordingly.']); c.AMN=am(['1. Strike section 3.']);
+  ok('Strike section 3 + Renumber: later sections and references follow, no false changes',()=>{
+    const r=JSON.parse(run('(()=>{const p=planCompare(M.LB966,[AMS]);if(p.block)return JSON.stringify({b:p.block});const x=compareDocs(p.old,p.new);return JSON.stringify({s:x.stats,w:p.warns,t:p.new.paras.map(q=>q.runs.map(z=>z.t).join(""))});})()'));
+    assert.ok(!r.b,r.b); assert.equal(r.s.removed,1); assert.equal(r.s.replace+r.s.insert+r.s.delete,0,JSON.stringify(r.s)); assert.ok(r.s.renumbered>=2); assert.equal(r.w.length,0);
+    const heads=r.t.map(s=>s.match(/^(?:Section|Sec\.)\s*(\d+)\./)).filter(Boolean).map(m=>+m[1]);
+    assert.equal(heads.join(','),heads.map((_,k)=>k+1).join(','));
+    assert.match(r.t.find(s=>/^Section 1\./.test(s)),/Sections 1 to 5 of this act/);});
+  ok('Strike section 3 without Renumber leaves the numbers alone',()=>{
+    const r=JSON.parse(run('(()=>{const p=planCompare(M.LB966,[AMN]);const x=compareDocs(p.old,p.new);return JSON.stringify(x.stats);})()')); assert.equal(r.renumbered,0); assert.equal(r.removed,1);});
+}

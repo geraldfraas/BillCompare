@@ -59,6 +59,8 @@ mark.hot,.pil.hot,.gap.hot{outline:2px solid var(--accent)}
 .gap.ins{background:#2e9b52}.gap.del{background:#d33}
 .flash{animation:fl 1.6s ease-out}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--flash);background-color:var(--flash)}100%{box-shadow:0 0 0 4px transparent}}
+.more{display:inline-block;margin:2px 0;background:var(--hatch);border:1px dashed var(--line);border-radius:10px;color:var(--muted);padding:0 10px;font-size:12px}
+.more:hover{color:var(--fg);border-color:var(--accent)}
 .cell.empty{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;min-height:50px}
 .row.added .cell.new,.row.removed .cell.old{box-shadow:inset 4px 0 0 var(--ins-fg)}
 .row.removed .cell.old{box-shadow:inset 4px 0 0 var(--del-fg)}
@@ -103,6 +105,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
     <div class="legend"><mark class="del">deleted</mark><mark class="ins">inserted</mark><span><span class="pil ins">&para;</span>paragraph break</span><span><s>struck</s> in the draft itself</span></div>
     <div class="ctl"><button id="prev" title="Previous change (k)">&#9650; Prev</button><button id="next" title="Next change (j)">Next &#9660;</button>
       <label title="The cover page, the bill summary and the &ldquo;Be it enacted&rdquo; clause"><input type="checkbox" id="stdSkip" checked> Ignore standard language</label>
+      <label title="Otherwise a long changed section shows each change with the sentence before and after it"><input type="checkbox" id="fullText"> Show whole changed sections</label>
       <label><input type="checkbox" id="showAll"> Show unchanged sections</label></div>
   </div>
   <main class="work" id="work" hidden>
@@ -821,6 +824,7 @@ const secList=txt=>{const out=[]; for(const part of txt.replace(/\band\b/gi,',')
 function parseInstr(t,info){
   let m=t.match(/^Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*?)\.?$/i), ns=m&&secList(m[1].replace(/\s*\.$/,''));
   if(ns){info.ops.push({op:'strikeSections',nums:ns,text:t});return;}
+  if(/^Renumber\s+the\s+remaining\s+sections(?:\s+and\s+correct\s+(?:the\s+)?(?:internal\s+)?(?:cross[- ]?)?references)?\s+accordingly\.?$/i.test(t)){info.ops.push({op:'renumber',text:t});return;}
   m=t.match(/^On page (\d+),\s*lines?\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?(?:\s+through\s+page\s+(\d+),\s*line\s+(\d+))?,?\s*([\s\S]*)$/i);
   if(m){
     const loc={p1:+m[1],l1:+m[2],p2:m[4]?+m[4]:+m[1],l2:m[5]?+m[5]:(m[3]?+m[3]:+m[2])}, r=m[6].trim(); let x;
@@ -878,7 +882,9 @@ function spliceRuns(p,start,end,ins){
 function applyOps(P,ops){
   const LM=lineMap(P), texts=P.paras.map(paraText), applied=[], failed=[], edits=[], drop=new Set();
   const secAt=[]; let cur=null; P.paras.forEach((p,i)=>{const h=i&&qnorm(texts[i]).trim().match(HEAD); if(h)cur=+h[1]; secAt.push(cur);});
+  let renumber=null;
   for(const o of ops){
+    if(o.op==='renumber'){renumber=o;continue;}
     if(o.op==='strikeSections'){
       const have=new Set(secAt.filter(x=>x!=null)), miss=o.nums.filter(n=>!have.has(n));
       if(miss.length){failed.push({text:o.text,why:`section${miss.length===1?'':'s'} ${miss.join(', ')} not found`});continue;}
@@ -920,7 +926,9 @@ function applyOps(P,ops){
     spliceRuns(paras[e.para],e.start,e.end,e.ins);
     if(e.clean){const p=paras[e.para]; const t=paraText(p).replace(/ {2,}(?! )/g,m=>m).replace(/(?<=[^.]) {2,}/g,' ').replace(/ +([,;:.])/g,'$1'); if(t!==paraText(p)) p.runs=[{t,b:false,u:false,s:false,r:false}];}
   }
-  return {model:{...P,paras:paras.filter((p,i)=>!drop.has(i))},applied,failed};
+  let out=paras.filter((p,i)=>!drop.has(i));
+  if(renumber){out=renumberSections(out); applied.push(renumber.text.replace(/\.$/,''));}
+  return {model:{...P,paras:out},applied,failed};
 }
 
 /* ---------- a stack of amendments, applied in order to the Original ----------
@@ -978,10 +986,32 @@ function planCompare(O,Ns){
   return plan;
 }
 
+/* "Renumber the remaining sections accordingly": the headings Section 1., Sec. 2., ... become 1, 2, 3 ... in order, and a reference to
+   "section(s) N ... of this act" follows the section it pointed to. Text outside the numbers keeps its formatting. */
+function setRange(p,start,end,txt){
+  let pos=0,done=false;
+  for(const r of p.runs){const a=pos,b=pos+r.t.length; pos=b; if(b<=start||a>=end)continue;
+    const from=Math.max(start,a)-a, to=Math.min(end,b)-a;
+    r.t=r.t.slice(0,from)+(done?'':txt)+r.t.slice(to); done=true;}
+}
+function renumberSections(paras){
+  const text=p=>paraText(p).replace(/\u00a0/g,' '), map=new Map(), P=paras.map(p=>({style:p.style,runs:p.runs.map(r=>({...r}))}));
+  let n=0; const heads=[];
+  P.forEach((p,i)=>{const h=i&&text(p).match(/^(\s*(?:Section|Sec\.)\s*)(\d+)(?=\.)/); if(h){n++; heads.push({p,i,off:h[1].length,len:h[2].length,old:+h[2],nw:n}); if(!map.has(+h[2]))map.set(+h[2],n);}});
+  const refRe=/\b(sections?\s+)([\d,\s]+(?:(?:and|to|or|through)\s*\d+[\d,\s]*)*?)(\s+of\s+this\s+act)/gi;
+  P.forEach(p=>{
+    const t=text(p), edits=[]; let m;
+    while((m=refRe.exec(t))){const base=m.index+m[1].length; const re=/\d+/g; let d; while((d=re.exec(m[2]))){const v=map.get(+d[0]); if(v!=null&&v!==+d[0])edits.push({s:base+d.index,e:base+d.index+d[0].length,t:String(v)});}}
+    for(const h of heads) if(h.p===p&&h.old!==h.nw) edits.push({s:h.off,e:h.off+h.len,t:String(h.nw)});
+    edits.sort((x,y)=>y.s-x.s); for(const e of edits) setRange(p,e.s,e.e,e.t);
+  });
+  return P;
+}
+
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
-const APP_VERSION='9ef47f1 \u00b7 2026-11-29';
+const APP_VERSION='9ef47f1+edited \u00b7 2026-11-29';
 const docs={old:null,news:[]};            /* {name,size,model,pages,warns[],lay} ; the Revised slot holds one or several files */
 let result=null;
 
@@ -1032,10 +1062,35 @@ function fmtRange(a,b){
 }
 
 /* one section as paragraphs, with the differences marked */
-function renderSec(sec,side){
-  const frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null;
+/* Which tokens to show when a changed section is long: each change with the sentence before it and the one after it (at most CTX words
+   either side). Returns null when the whole section should be shown. */
+const CTX=40;
+function keepSet(sec){
+  const T=sec.toks, n=T.length; if(n<=90) return null;
+  const sid=new Int32Array(n); let s=0, cut=false;                 /* sentence number of each token, with no gaps in the numbering */
+  for(let i=0;i<n;i++){const t=T[i]; if(i&&(cut||t.brk||t.para!==T[i-1].para)){s++;} cut=(t.t==='.'&&!t.brk); sid[i]=s;}
+  const first=new Map(), last=new Map(); for(let i=0;i<n;i++){if(!first.has(sid[i]))first.set(sid[i],i); last.set(sid[i],i);}
+  const keep=new Uint8Array(n); let any=false;
+  const mk=(i)=>{const lo=Math.max(i-CTX,first.get(Math.max(sid[i]-1,0))), hi=Math.min(i+CTX,last.get(Math.min(sid[i]+1,s))); for(let k=lo;k<=hi;k++)keep[k]=1; any=true;};
+  for(let i=0;i<n;i++) if(T[i].head)keep[i]=1;
+  for(let i=0;i<n;i++) if((T[i].st&&T[i].h!=null)||T[i].gaps) mk(i);
+  if(sec.gapsStart) mk(0);
+  if(!any) return null;
+  let kept=0; for(let i=0;i<n;i++) kept+=keep[i]; return kept>0.75*n?null:keep;
+}
+function renderSec(sec,side,full,more){
+  const keep=full?null:keepSet(sec), frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null, skipped=0, lastSkipEl=null;
+  const ell=n=>{const b=el('button','more','\u2026 '+n+' more word'+(n===1?'':'s')+' \u2026'); b.title='Show the whole section'; b.onclick=more; return b;};
   const gapEls=ids=>ids.forEach(id=>{const g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
-  for(const t of sec.toks){
+  const flushSkip=()=>{ if(skipped&&lastSkipEl){lastSkipEl.replaceWith(ell(skipped));} skipped=0; lastSkipEl=null; };
+  for(let ti=0;ti<sec.toks.length;ti++){
+    const t=sec.toks[ti];
+    if(keep&&!keep[ti]){
+      if(!t.brk) skipped++;
+      if(!lastSkipEl){ if(!p||t.para!==para){para=t.para;p=el('p');frag.appendChild(p);} lastSkipEl=el('span'); p.appendChild(lastSkipEl); mark=null; markH=null; }
+      continue;
+    }
+    if(lastSkipEl) flushSkip();
     if(t.para!==para){para=t.para;p=el('p');frag.appendChild(p);mark=null;markH=null; if(para===0&&sec.gapsStart)gapEls(sec.gapsStart);}
     if(t.brk){
       if(t.st){const b=el('span','pil '+t.st,PIL);b.dataset.h=t.h;b.title=t.st==='ins'?'A paragraph begins here; in the other draft the text runs on':'A paragraph begins here; in the other draft the text runs on';p.insertBefore(b,p.firstChild);}
@@ -1052,9 +1107,10 @@ function renderSec(sec,side){
     }
     if(t.gaps){mark=null;markH=null;gapEls(t.gaps);}
   }
+  flushSkip();
   return frag;
 }
-function cell(side,sec,row){
+function cell(side,sec,row,full,more){
   const c=el('div','cell '+side), h=el('div','chead');
   if(!sec){c.classList.add('empty'); c.appendChild(el('div','ph',side==='old'?'Not in the original':'Not in the revised draft')); return c;}
   h.appendChild(el('span','ctitle',sec.label));
@@ -1064,7 +1120,7 @@ function cell(side,sec,row){
   if(side==='new'&&row.replaced)h.appendChild(el('span','badge rep','rewritten'));
   if(side==='new'&&row.kind==='added')h.appendChild(el('span','badge add','new section'));
   if(side==='old'&&row.kind==='removed')h.appendChild(el('span','badge del','removed'));
-  c.appendChild(h); const b=el('div','body'); b.appendChild(renderSec(sec,side)); c.appendChild(b); return c;
+  c.appendChild(h); const b=el('div','body'); b.appendChild(renderSec(sec,side,full,more)); c.appendChild(b); return c;
 }
 function renderRows(){
   const box=$('rows'); box.textContent='';
@@ -1079,7 +1135,10 @@ function renderRows(){
       b.appendChild(el('span','ctitle',name)); b.appendChild(el('span','cloc','unchanged \u00b7 '+(fmtRange(r.new.firstLoc,r.new.lastLoc)||'cover page')));
       b.onclick=()=>row.classList.toggle('open'); row.appendChild(b);
     }
-    const grid=el('div','grid'); grid.appendChild(cell('old',r.old,r)); grid.appendChild(cell('new',r.new,r)); row.appendChild(grid);
+    const grid=el('div','grid'); row.appendChild(grid);
+    const build=full=>{grid.textContent=''; const whole=full||$('fullText').checked||!r.changed||r.kind==='added'||r.kind==='removed', more=()=>build(true);
+      grid.appendChild(cell('old',r.old,r,whole,more)); grid.appendChild(cell('new',r.new,r,whole,more));};
+    build(false);
     box.appendChild(row);
   }
 }
@@ -1197,6 +1256,7 @@ function wire(){
   addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
   $('swap').onclick=swap;
   $('stdSkip').onchange=refresh;
+  $('fullText').onchange=()=>{if(result){renderRows();buildItems();}};
   $('showAll').onchange=e=>$('rows').classList.toggle('all-open',e.target.checked);
   $('prev').onclick=()=>go(cur<0?items.length-1:cur-1); $('next').onclick=()=>go(cur+1);
   addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button,select,textarea')&&e.key!=='j'&&e.key!=='k')return; if(e.metaKey||e.ctrlKey||e.altKey)return; if(e.key==='j')go(cur+1); else if(e.key==='k')go(cur<0?items.length-1:cur-1);});

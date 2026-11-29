@@ -31,6 +31,7 @@ const secList=txt=>{const out=[]; for(const part of txt.replace(/\band\b/gi,',')
 function parseInstr(t,info){
   let m=t.match(/^Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*?)\.?$/i), ns=m&&secList(m[1].replace(/\s*\.$/,''));
   if(ns){info.ops.push({op:'strikeSections',nums:ns,text:t});return;}
+  if(/^Renumber\s+the\s+remaining\s+sections(?:\s+and\s+correct\s+(?:the\s+)?(?:internal\s+)?(?:cross[- ]?)?references)?\s+accordingly\.?$/i.test(t)){info.ops.push({op:'renumber',text:t});return;}
   m=t.match(/^On page (\d+),\s*lines?\s*(\d+)(?:\s*[-–]\s*(\d+))?(?:\s+through\s+page\s+(\d+),\s*line\s+(\d+))?,?\s*([\s\S]*)$/i);
   if(m){
     const loc={p1:+m[1],l1:+m[2],p2:m[4]?+m[4]:+m[1],l2:m[5]?+m[5]:(m[3]?+m[3]:+m[2])}, r=m[6].trim(); let x;
@@ -88,7 +89,9 @@ function spliceRuns(p,start,end,ins){
 function applyOps(P,ops){
   const LM=lineMap(P), texts=P.paras.map(paraText), applied=[], failed=[], edits=[], drop=new Set();
   const secAt=[]; let cur=null; P.paras.forEach((p,i)=>{const h=i&&qnorm(texts[i]).trim().match(HEAD); if(h)cur=+h[1]; secAt.push(cur);});
+  let renumber=null;
   for(const o of ops){
+    if(o.op==='renumber'){renumber=o;continue;}
     if(o.op==='strikeSections'){
       const have=new Set(secAt.filter(x=>x!=null)), miss=o.nums.filter(n=>!have.has(n));
       if(miss.length){failed.push({text:o.text,why:`section${miss.length===1?'':'s'} ${miss.join(', ')} not found`});continue;}
@@ -130,7 +133,9 @@ function applyOps(P,ops){
     spliceRuns(paras[e.para],e.start,e.end,e.ins);
     if(e.clean){const p=paras[e.para]; const t=paraText(p).replace(/ {2,}(?! )/g,m=>m).replace(/(?<=[^.]) {2,}/g,' ').replace(/ +([,;:.])/g,'$1'); if(t!==paraText(p)) p.runs=[{t,b:false,u:false,s:false,r:false}];}
   }
-  return {model:{...P,paras:paras.filter((p,i)=>!drop.has(i))},applied,failed};
+  let out=paras.filter((p,i)=>!drop.has(i));
+  if(renumber){out=renumberSections(out); applied.push(renumber.text.replace(/\.$/,''));}
+  return {model:{...P,paras:out},applied,failed};
 }
 
 /* ---------- a stack of amendments, applied in order to the Original ----------
@@ -186,4 +191,26 @@ function planCompare(O,Ns){
   for(const u of st.unsupported) plan.warns.push(`Not applied, instruction not understood${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d.`);
   for(const w of st.warns) plan.warns.push(w);
   return plan;
+}
+
+/* "Renumber the remaining sections accordingly": the headings Section 1., Sec. 2., ... become 1, 2, 3 ... in order, and a reference to
+   "section(s) N ... of this act" follows the section it pointed to. Text outside the numbers keeps its formatting. */
+function setRange(p,start,end,txt){
+  let pos=0,done=false;
+  for(const r of p.runs){const a=pos,b=pos+r.t.length; pos=b; if(b<=start||a>=end)continue;
+    const from=Math.max(start,a)-a, to=Math.min(end,b)-a;
+    r.t=r.t.slice(0,from)+(done?'':txt)+r.t.slice(to); done=true;}
+}
+function renumberSections(paras){
+  const text=p=>paraText(p).replace(/\u00a0/g,' '), map=new Map(), P=paras.map(p=>({style:p.style,runs:p.runs.map(r=>({...r}))}));
+  let n=0; const heads=[];
+  P.forEach((p,i)=>{const h=i&&text(p).match(/^(\s*(?:Section|Sec\.)\s*)(\d+)(?=\.)/); if(h){n++; heads.push({p,i,off:h[1].length,len:h[2].length,old:+h[2],nw:n}); if(!map.has(+h[2]))map.set(+h[2],n);}});
+  const refRe=/\b(sections?\s+)([\d,\s]+(?:(?:and|to|or|through)\s*\d+[\d,\s]*)*?)(\s+of\s+this\s+act)/gi;
+  P.forEach(p=>{
+    const t=text(p), edits=[]; let m;
+    while((m=refRe.exec(t))){const base=m.index+m[1].length; const re=/\d+/g; let d; while((d=re.exec(m[2]))){const v=map.get(+d[0]); if(v!=null&&v!==+d[0])edits.push({s:base+d.index,e:base+d.index+d[0].length,t:String(v)});}}
+    for(const h of heads) if(h.p===p&&h.old!==h.nw) edits.push({s:h.off,e:h.off+h.len,t:String(h.nw)});
+    edits.sort((x,y)=>y.s-x.s); for(const e of edits) setRange(p,e.s,e.e,e.t);
+  });
+  return P;
 }

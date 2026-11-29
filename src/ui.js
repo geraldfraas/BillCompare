@@ -52,10 +52,35 @@ function fmtRange(a,b){
 }
 
 /* one section as paragraphs, with the differences marked */
-function renderSec(sec,side){
-  const frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null;
+/* Which tokens to show when a changed section is long: each change with the sentence before it and the one after it (at most CTX words
+   either side). Returns null when the whole section should be shown. */
+const CTX=40;
+function keepSet(sec){
+  const T=sec.toks, n=T.length; if(n<=90) return null;
+  const sid=new Int32Array(n); let s=0, cut=false;                 /* sentence number of each token, with no gaps in the numbering */
+  for(let i=0;i<n;i++){const t=T[i]; if(i&&(cut||t.brk||t.para!==T[i-1].para)){s++;} cut=(t.t==='.'&&!t.brk); sid[i]=s;}
+  const first=new Map(), last=new Map(); for(let i=0;i<n;i++){if(!first.has(sid[i]))first.set(sid[i],i); last.set(sid[i],i);}
+  const keep=new Uint8Array(n); let any=false;
+  const mk=(i)=>{const lo=Math.max(i-CTX,first.get(Math.max(sid[i]-1,0))), hi=Math.min(i+CTX,last.get(Math.min(sid[i]+1,s))); for(let k=lo;k<=hi;k++)keep[k]=1; any=true;};
+  for(let i=0;i<n;i++) if(T[i].head)keep[i]=1;
+  for(let i=0;i<n;i++) if((T[i].st&&T[i].h!=null)||T[i].gaps) mk(i);
+  if(sec.gapsStart) mk(0);
+  if(!any) return null;
+  let kept=0; for(let i=0;i<n;i++) kept+=keep[i]; return kept>0.75*n?null:keep;
+}
+function renderSec(sec,side,full,more){
+  const keep=full?null:keepSet(sec), frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null, skipped=0, lastSkipEl=null;
+  const ell=n=>{const b=el('button','more','\u2026 '+n+' more word'+(n===1?'':'s')+' \u2026'); b.title='Show the whole section'; b.onclick=more; return b;};
   const gapEls=ids=>ids.forEach(id=>{const g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
-  for(const t of sec.toks){
+  const flushSkip=()=>{ if(skipped&&lastSkipEl){lastSkipEl.replaceWith(ell(skipped));} skipped=0; lastSkipEl=null; };
+  for(let ti=0;ti<sec.toks.length;ti++){
+    const t=sec.toks[ti];
+    if(keep&&!keep[ti]){
+      if(!t.brk) skipped++;
+      if(!lastSkipEl){ if(!p||t.para!==para){para=t.para;p=el('p');frag.appendChild(p);} lastSkipEl=el('span'); p.appendChild(lastSkipEl); mark=null; markH=null; }
+      continue;
+    }
+    if(lastSkipEl) flushSkip();
     if(t.para!==para){para=t.para;p=el('p');frag.appendChild(p);mark=null;markH=null; if(para===0&&sec.gapsStart)gapEls(sec.gapsStart);}
     if(t.brk){
       if(t.st){const b=el('span','pil '+t.st,PIL);b.dataset.h=t.h;b.title=t.st==='ins'?'A paragraph begins here; in the other draft the text runs on':'A paragraph begins here; in the other draft the text runs on';p.insertBefore(b,p.firstChild);}
@@ -72,9 +97,10 @@ function renderSec(sec,side){
     }
     if(t.gaps){mark=null;markH=null;gapEls(t.gaps);}
   }
+  flushSkip();
   return frag;
 }
-function cell(side,sec,row){
+function cell(side,sec,row,full,more){
   const c=el('div','cell '+side), h=el('div','chead');
   if(!sec){c.classList.add('empty'); c.appendChild(el('div','ph',side==='old'?'Not in the original':'Not in the revised draft')); return c;}
   h.appendChild(el('span','ctitle',sec.label));
@@ -84,7 +110,7 @@ function cell(side,sec,row){
   if(side==='new'&&row.replaced)h.appendChild(el('span','badge rep','rewritten'));
   if(side==='new'&&row.kind==='added')h.appendChild(el('span','badge add','new section'));
   if(side==='old'&&row.kind==='removed')h.appendChild(el('span','badge del','removed'));
-  c.appendChild(h); const b=el('div','body'); b.appendChild(renderSec(sec,side)); c.appendChild(b); return c;
+  c.appendChild(h); const b=el('div','body'); b.appendChild(renderSec(sec,side,full,more)); c.appendChild(b); return c;
 }
 function renderRows(){
   const box=$('rows'); box.textContent='';
@@ -99,7 +125,10 @@ function renderRows(){
       b.appendChild(el('span','ctitle',name)); b.appendChild(el('span','cloc','unchanged · '+(fmtRange(r.new.firstLoc,r.new.lastLoc)||'cover page')));
       b.onclick=()=>row.classList.toggle('open'); row.appendChild(b);
     }
-    const grid=el('div','grid'); grid.appendChild(cell('old',r.old,r)); grid.appendChild(cell('new',r.new,r)); row.appendChild(grid);
+    const grid=el('div','grid'); row.appendChild(grid);
+    const build=full=>{grid.textContent=''; const whole=full||$('fullText').checked||!r.changed||r.kind==='added'||r.kind==='removed', more=()=>build(true);
+      grid.appendChild(cell('old',r.old,r,whole,more)); grid.appendChild(cell('new',r.new,r,whole,more));};
+    build(false);
     box.appendChild(row);
   }
 }
@@ -217,6 +246,7 @@ function wire(){
   addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault());
   $('swap').onclick=swap;
   $('stdSkip').onchange=refresh;
+  $('fullText').onchange=()=>{if(result){renderRows();buildItems();}};
   $('showAll').onchange=e=>$('rows').classList.toggle('all-open',e.target.checked);
   $('prev').onclick=()=>go(cur<0?items.length-1:cur-1); $('next').onclick=()=>go(cur+1);
   addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button,select,textarea')&&e.key!=='j'&&e.key!=='k')return; if(e.metaKey||e.ctrlKey||e.altKey)return; if(e.key==='j')go(cur+1); else if(e.key==='k')go(cur<0?items.length-1:cur-1);});
