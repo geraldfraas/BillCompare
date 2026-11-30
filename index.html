@@ -56,10 +56,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .body p:last-child{margin-bottom:0}
 .body .b{font-weight:700}.body .u{text-decoration:underline}.body .src{text-decoration:line-through;color:var(--muted)}
 mark{color:inherit;border-radius:3px;padding:1px 0}
-mark.del{background:var(--del-bg);color:var(--del-fg)}mark.ins{background:var(--ins-bg);color:var(--ins-fg)}
+mark.del{background:var(--del-bg);color:var(--del-fg)}mark.ins{background:var(--ins-bg);color:var(--ins-fg)}mark.mov{background:var(--mov-bg);color:var(--mov)}
 mark.hot,.pil.hot,.gap.hot{outline:2px solid var(--accent)}
 .pil{display:inline-block;font:700 12px/1 sans-serif;border-radius:3px;padding:2px 4px;margin-right:6px;vertical-align:1px}
-.pil.ins{background:var(--ins-bg);color:var(--ins-fg)}.pil.del{background:var(--del-bg);color:var(--del-fg)}
+.pil.ins{background:var(--ins-bg);color:var(--ins-fg)}.pil.del{background:var(--del-bg);color:var(--del-fg)}.pil.mov{background:var(--mov-bg);color:var(--mov)}
 .gap{display:inline-block;width:3px;height:1.1em;vertical-align:-2px;margin:0 1px;border-radius:2px}
 .gap.ins{background:#2e9b52}.gap.del{background:#d33}
 .flash{animation:fl 1.6s ease-out}
@@ -81,7 +81,7 @@ aside h2{margin:0;padding:10px 12px;font-size:14px;border-bottom:1px solid var(-
 .chg{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 12px;font-size:13px}
 .chg:hover{background:var(--hatch)}.chg.cur{background:var(--mov-bg)}
 .chg .ck{display:block;font-weight:700}.chg .cd{display:block;color:var(--muted);overflow-wrap:anywhere}.chg .cw{display:block;font-size:11px;color:var(--muted)}
-.chg.add .ck,.chg.insert .ck{color:var(--ins-fg)}.chg.del .ck,.chg.delete .ck{color:var(--del-fg)}.chg.replace .ck{color:var(--mov)}
+.chg.add .ck,.chg.insert .ck{color:var(--ins-fg)}.chg.del .ck,.chg.delete .ck{color:var(--del-fg)}.chg.replace .ck,.chg.movein .ck{color:var(--mov)}
 .none{padding:10px 12px;margin:0;color:var(--muted)}
 footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
 @media (max-width:900px){.work{grid-template-columns:1fr}aside{position:static;max-height:300px;order:-1}.loaders{grid-template-columns:1fr}#swap{justify-self:start}}
@@ -97,7 +97,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
     <summary>How to read this page</summary>
     <div class="helpbody">
       <p><b>What to load.</b> Put the bill, or the amendment being changed, in <b>Original</b>. Put the amendment or amendments in <b>Revised</b>; you can add several at once, in any order. The page applies them to the Original and shows what changes. To compare two drafts of the same bill, load one in each box.</p>
-      <p><b>Colors.</b> <mark class="del">Red</mark> is text in the Original that is not in the Revised side. <mark class="ins">Green</mark> is text that is new. A <span class="pil ins">&para;</span> marks a place where a paragraph was split or joined. <s>Struck</s> text is struck in the draft itself, and the page treats it as deleted. Underlining is as printed in the draft and does not mean a change.</p>
+      <p><b>Colors.</b> <mark class="del">Red</mark> is text in the Original that is not in the Revised side. <mark class="ins">Green</mark> is text that is new. <mark class="mov">Amber</mark> is a passage of eight words or more that was moved: it appears in both drafts, in a different place, and is listed once in the Changes list. A <span class="pil ins">&para;</span> marks a place where a paragraph was split or joined. <s>Struck</s> text is struck in the draft itself, and the page treats it as deleted. Underlining is as printed in the draft and does not mean a change.</p>
       <p><b>Sections.</b> Sections are matched by what they say, not by number, so adding a section does not make every later one look changed. A section whose number changed is tagged <i>renumbered</i>; one that kept its words but moved is tagged <i>moved</i>. Sections with no changes are folded away; tick &ldquo;Show unchanged sections&rdquo; to see them.</p>
       <p><b>Long sections.</b> Each change is shown with the sentence before and after it. Click &ldquo;more words&rdquo; or tick &ldquo;Show whole changed sections&rdquo; for the rest.</p>
       <p><b>The Changes list</b> on the right lists every change; click one to jump to it. <b>Prev</b> and <b>Next</b> (or the <b>k</b> and <b>j</b> keys) step through them.</p>
@@ -119,7 +119,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
   <p id="hint"></p>
   <div class="bar" id="bar" hidden>
     <div id="stats"></div>
-    <div class="legend"><mark class="del">deleted</mark><mark class="ins">inserted</mark><span><span class="pil ins">&para;</span>paragraph break</span><span><s>struck</s> in the draft itself</span></div>
+    <div class="legend"><mark class="del">deleted</mark><mark class="ins">inserted</mark><mark class="mov">moved</mark><span><span class="pil ins">&para;</span>paragraph break</span><span><s>struck</s> in the draft itself</span></div>
     <div class="ctl"><button id="prev" title="Previous change (k)">&#9650; Prev</button><button id="next" title="Next change (j)">Next &#9660;</button>
       <label title="The cover page, the bill summary and the &ldquo;Be it enacted&rdquo; clause"><input type="checkbox" id="stdSkip" checked> Ignore standard language</label>
       <label title="Otherwise a long changed section shows each change with the sentence before and after it"><input type="checkbox" id="fullText"> Show whole changed sections</label>
@@ -720,6 +720,49 @@ function applyRefMap(sec,map){
     a=b-1;
   }
 }
+/* A passage that was deleted in one place and inserted, word for word, in another is a move, not a delete and an insert. Only a pure
+   delete and a pure insert with the same words (at least MOVE_MIN of them, so a repeated phrase is not taken for one) are paired; a
+   passage that was moved and also edited still shows as a delete and an insert. The two ends may be in the same section or in different
+   sections. Each hunk keeps its own id; they point at each other through `pair`. */
+const MOVE_MIN=8;
+/* Same words in the same order and the same punctuation marks, wherever the marks fall: the word diff may attach a sentence's closing
+   period to the text before or after the passage, so ".(2) The department ... receipt" is the same passage as "(2) The department ... receipt.". */
+const WORD=/[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*/g;
+const moveKey=s=>(s.toLowerCase().match(WORD)||[]).join(' ')+'|'+(s.match(/[,;:.]/g)||[]).sort().join('');
+const wordsIn=s=>(s.match(WORD)||[]).length;
+function pairMoves(hunks,loc){
+  const byKey=new Map();                                            /* words of each long pure insert -> the inserts with those words, in order */
+  for(const h of hunks) if(h.kind==='insert'&&wordsIn(h.ins)>=MOVE_MIN){const k=moveKey(h.ins); if(!byKey.has(k))byKey.set(k,[]); byKey.get(k).push(h);}
+  for(const d of hunks){
+    if(d.kind!=='delete'||wordsIn(d.del)<MOVE_MIN)continue;
+    const cands=(byKey.get(moveKey(d.del))||[]).filter(h=>h.kind==='insert'),i=cands.find(h=>h.row===d.row)||cands[0];
+    if(!i)continue;d.kind='moveout';i.kind='movein';d.pair=i.id;i.pair=d.id;
+    for(const k of d._d)d._so.toks[k].st='mov';
+    for(const k of i._a)i._sn.toks[k].st='mov';
+    slideEdge(d,d._so,d._sn,d._d,'_an',loc);slideEdge(i,i._sn,i._so,i._a,'_ao',loc);
+  }
+  for(const h of hunks){delete h._d;delete h._a;delete h._so;delete h._sn;delete h._ao;delete h._an;}
+}
+/* The word diff may start a moved passage with the period that really ends the text before it (and leave the passage's own closing period
+   unmarked). While the first marked token is a lone punctuation mark equal to the unmarked token right after the passage, the two are
+   interchangeable: slide the passage one token to the right, so the mark, the words and the page and line all describe the passage itself.
+   S: the side the passage is on; T: the other side, where the gap marker for it sits after eff index h[gKey]. */
+function slideEdge(h,S,T,toks,gKey,loc){
+  const text=ix=>ix.filter(k=>!S.toks[k].brk).map((k,n)=>(n&&S.toks[k].sp?' ':'')+S.toks[k].t).join('');
+  let t=toks.slice(),slid=false;
+  for(;;){
+    const first=S.toks[t[0]],pos=S.eff.indexOf(t[t.length-1]),nx=pos>=0?S.eff[pos+1]:null,nt=nx!=null?S.toks[nx]:null,gi=h[gKey],tn=T.eff[gi+1];
+    if(!first||!nt||nt.st||first.brk||!isPunct(first.t)||first.t!==nt.t||tn==null)break;
+    delete first.st;delete first.h;nt.st='mov';nt.h=h.id;
+    const own=gi>=0?T.toks[T.eff[gi]]:null,arr=own?own.gaps:T.gapsStart;
+    if(arr&&arr.includes(h.id))arr.splice(arr.indexOf(h.id),1);
+    const nt2=T.toks[tn];(nt2.gaps||(nt2.gaps=[])).push(h.id);
+    h[gKey]=gi+1;t=t.slice(1).concat(nx);slid=true;
+  }
+  if(!slid)return;
+  const here=loc(S,t[0]),there=h[gKey]>=0?'after '+loc(T,T.eff[h[gKey]]):null;
+  if(h.kind==='movein'){h.ins=text(t);h.newAt=here;h.oldAt=there;}else{h.del=text(t);h.oldAt=here;h.newAt=there;}
+}
 function compareDocs(mo,mn,opts){
   opts=opts||{};const ro=replacementInfo(mo),rn=replacementInfo(mn),replace=!!(ro||rn),notes=[];
   if(replace){const r=rn||ro,a=rn?mn:mo,b=rn?mo:mn;notes.push(`${docIdOf(a)} replaces the text of ${docIdOf(b)} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
@@ -739,7 +782,7 @@ function compareDocs(mo,mn,opts){
       const oldAt=d.length?loc(so,d[0]):(h.afterO>=0?'after '+loc(so,so.eff[h.afterO]):null),newAt=a.length?loc(sn,a[0]):(h.afterN>=0?'after '+loc(sn,sn.eff[h.afterN]):null);
       const gap=(sec,ix)=>{const t=ix>=0?sec.toks[sec.eff[ix]]:null;if(t)(t.gaps||(t.gaps=[])).push(id);else(sec.gapsStart||(sec.gapsStart=[])).push(id);};
       if(!d.length)gap(so,h.afterO);if(!a.length)gap(sn,h.afterN);
-      hunks.push({id,row:row.n,kind,oldAt,newAt,del:text(d,so),ins:text(a,sn)});row.hunks.push(id);h=null;
+      hunks.push({id,row:row.n,kind,oldAt,newAt,del:text(d,so),ins:text(a,sn),_d:d,_a:a,_so:so,_sn:sn,_ao:h.afterO,_an:h.afterN});row.hunks.push(id);h=null;
     };
     while(i<A.length||j<B.length){if(i<A.length&&map[i]<0){cur().del.push(i);i++;}else if(j<B.length&&!inB[j]){cur().ins.push(j);j++;}else{flush();lastO=i;lastN=j;i++;j++;}}flush();
   };
@@ -749,10 +792,11 @@ function compareDocs(mo,mn,opts){
     const p=byNew.get(j);if(!p){mkRow('added',null,sn);return;}if(p.kind!=='moved')emitOld(p.i);
     const so=O[p.i],row=mkRow(p.kind==='moved'?'moved':'pair',so,sn,{sim:p.sim});row.renum=so.num!=null&&sn.num!=null&&so.num!==sn.num;row.replaced=p.kind==='replaced';diffPair(so,sn,row);if(p.kind!=='moved')oi=Math.max(oi,p.i+1);
   });emitOld(O.length);
+  pairMoves(hunks,loc);
   for(const r of rows)r.changed=r.kind==='added'||r.kind==='removed'||r.kind==='moved'||r.kind==='stub'||r.hunks.length>0||!!r.renum;
   const count=k=>hunks.filter(h=>h.kind===k).length;
-  const stats={replace:count('replace'),insert:count('insert'),delete:count('delete'),split:count('split'),join:count('join'),added:rows.filter(r=>r.kind==='added').length,removed:rows.filter(r=>r.kind==='removed').length,moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,unchanged:rows.filter(r=>!r.changed).length};
-  stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.added+stats.removed+stats.moved;
+  const stats={replace:count('replace'),insert:count('insert'),delete:count('delete'),split:count('split'),join:count('join'),pmoved:count('movein'),added:rows.filter(r=>r.kind==='added').length,removed:rows.filter(r=>r.kind==='removed').length,moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,unchanged:rows.filter(r=>!r.changed).length};
+  stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.pmoved+stats.added+stats.removed+stats.moved;
   return {rows,hunks,stats,notes,replace,extra:Math.max(ro?ro.other:0,rn?rn.other:0)};
 }
 const docIdOf=m=>m.docType==='amendment'?((m.running[0]||'The amendment')):(m.running[0]||'The bill');
@@ -804,11 +848,20 @@ function amendInfo(m){
   for(const p of m.paras){const t=qnorm(paraText(p)).replace(/\s+/g,' ').trim(); if(/^\d+\.\s/.test(t)) parseInstr(t.replace(/^\d+\.\s*/,''),info);}
   return info;
 }
+const FIXWORD=new Set(['the','and','internal','cross','cross-reference','cross-references','reference','references','repealer']);
 const secList=txt=>{const out=[]; for(const part of txt.replace(/\band\b/gi,',').split(',')){const r=part.trim().match(/^(\d+)(?:\s*to\s*(\d+))?$/i); if(!r)return null; for(let n=+r[1];n<=+(r[2]||r[1]);n++)out.push(n);} return out;};
 function parseInstr(t,info){
   let m=t.match(/^Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*?)\.?$/i), ns=m&&secList(m[1].replace(/\s*\.$/,''));
   if(ns){info.ops.push({op:'strikeSections',nums:ns,text:t});return;}
-  if(/^Renumber\s+the\s+remaining\s+sections(?:\s+and\s+correct\s+(?:the\s+)?(?:internal\s+)?(?:cross[- ]?)?references)?\s+accordingly\.?$/i.test(t)){info.ops.push({op:'renumber',text:t});return;}
+  m=t.match(/^Renumber\s+the\s+remaining\s+(sections|subsections|paragraphs|subdivisions)((?:\s+and\s+correct\s+[A-Za-z\- ]+?)?)\s+accordingly\.?$/i);
+  if(m){
+    /* what may follow "and correct": references, cross-references, internal references, the repealer */
+    const ok=m[2].replace(/\s+and\s+correct\s+/i,' ').split(/\s+/).filter(Boolean).every(w=>FIXWORD.has(w.toLowerCase()));
+    if(!ok){info.unsupported.push(t);return;}
+    const level=m[1].toLowerCase(), repealer=/repealer/i.test(m[2]);
+    info.ops.push(level==='sections'?{op:'renumber',repealer,text:t}:{op:'renumberLevel',level,repealer,text:t});
+    return;
+  }
   m=t.match(/^On page (\d+),\s*lines?\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?(?:\s+through\s+page\s+(\d+),\s*line\s+(\d+))?,?\s*([\s\S]*)$/i);
   if(m){
     const loc={p1:+m[1],l1:+m[2],p2:m[4]?+m[4]:+m[1],l2:m[5]?+m[5]:(m[3]?+m[3]:+m[2])}, r=m[6].trim(); let x;
@@ -867,9 +920,10 @@ function spliceRuns(p,start,end,ins){
 function applyOps(P,ops){
   const LM=lineMap(P), texts=P.paras.map(paraText), applied=[], failed=[], edits=[], drop=new Set();
   const secAt=[]; let cur=null; P.paras.forEach((p,i)=>{const h=i&&qnorm(texts[i]).trim().match(HEAD); if(h)cur=+h[1]; secAt.push(cur);});
-  let renumber=null;
+  let renumber=null; const levelOps=[], notes=[];
   for(const o of ops){
     if(o.op==='renumber'){renumber=o;continue;}
+    if(o.op==='renumberLevel'){levelOps.push(o);continue;}
     if(o.op==='strikeSections'){
       const have=new Set(secAt.filter(x=>x!=null)), miss=o.nums.filter(n=>!have.has(n));
       if(miss.length){failed.push({text:o.text,why:`section${miss.length===1?'':'s'} ${miss.join(', ')} not found`});continue;}
@@ -916,14 +970,65 @@ function applyOps(P,ops){
     if(e.clean){const p=paras[e.para]; const t=paraText(p).replace(/ {2,}(?! )/g,m=>m).replace(/(?<=[^.]) {2,}/g,' ').replace(/ +([,;:.])/g,'$1'); if(t!==paraText(p)) p.runs=[{t,b:false,u:false,s:false,r:false}];}
   }
   let out=paras.filter((p,i)=>!drop.has(i));
-  if(renumber){out=renumberSections(out); applied.push(renumber.text.replace(/\.$/,''));}
-  return {model:{...P,paras:out},applied,failed};
+  /* "Renumber the remaining subsections/paragraphs accordingly": only the sections this pass changed, and before the sections themselves
+     are renumbered (the section numbers used here are the ones in the text being amended) */
+  const touched=new Set(edits.map(e=>secAt[e.para]).filter(x=>x!=null));
+  for(const o of levelOps){
+    if(!touched.size){failed.push({text:o.text,why:'no section was changed by the instructions before it, so it is not clear which section to renumber'});continue;}
+    const r=renumberLevel(out,touched,o.level); out=r.paras;
+    r.failed.forEach(why=>failed.push({text:o.text,why}));
+    if(!r.failed.length) applied.push(o.text.replace(/\.$/,'')+(r.changed.length?` (${o.level} of section ${r.changed.join(', ')})`:' (the numbering was already in order)'));
+    r.notes.forEach(n=>notes.push(n));
+    if(o.repealer) notes.push('The repealer (the list of sections repealed) is not changed by this tool; check it against the sections that were changed.');
+  }
+  if(renumber){out=renumberSections(out); applied.push(renumber.text.replace(/\.$/,''));
+    if(renumber.repealer) notes.push('The repealer (the list of sections repealed) is not changed by this tool; check it against the sections that were changed.');}
+  return {model:{...P,paras:out},applied,failed,notes};
+}
+
+/* Renumber the leading "(1)", "(2)" ... (subsections) or "(a)", "(b)" ... (paragraphs) of the sections in `secNums` so that they run in
+   order again after one was struck. Conservative: a section is renumbered only when its markers are strictly increasing and start at
+   (1) or (a); anything else is reported and left alone. References inside the text ("subsection (3) of this section") are NOT changed,
+   and the result says so. Paragraph markers restart under each subsection. Subdivisions "(i)" are not handled (roman numerals cannot be
+   told from the letter i). */
+function renumberLevel(paras,secNums,level){
+  const out={paras:paras.map(p=>({style:p.style,runs:p.runs.map(r=>({...r}))})),changed:[],failed:[],notes:[]};
+  if(level==='subdivisions'){out.failed.push('subdivisions (i), (ii) ... are not renumbered by this tool');return out;}
+  const num=level==='subsections', P=out.paras, txt=p=>paraText(p).replace(/\u00a0/g,' ');
+  /* the first marker of a section usually follows the section heading or the statute number on the same line: "Sec. 3. (1)", "77-2716. (1)" */
+  const LEAD=String.raw`^(\s*(?:(?:(?:Section|Sec\.)\s*\d+\.\s*)|(?:\d+-\d[\d,]*(?:\.\d+)?\.\s+))?\()`;
+  const NUM=new RegExp(LEAD+String.raw`(\d+)(\)\s)`), LET=new RegExp(LEAD+String.raw`([a-z])(\)\s)`);
+  let sec=null; const bySec=new Map();                        /* section number -> list of runs of markers [{p,off,len,v}] */
+  let group=null;
+  P.forEach((p,i)=>{
+    const t=txt(p), h=i&&qnorm(t).trim().match(HEAD);
+    if(h){sec=+h[1]; bySec.set(sec,[]); group=null;}
+    if(sec==null||!secNums.has(sec))return;
+    const nm=t.match(NUM);
+    if(nm){ if(num){ if(!group||group.kind!=='n'){group={kind:'n',items:[]}; bySec.get(sec).push(group);} group.items.push({p,off:nm[1].length,len:nm[2].length,v:+nm[2]}); } else group=null; return; }
+    if(!num){ const lm=t.match(LET); if(lm){ if(!group)group={kind:'l',items:[]},bySec.get(sec).push(group); group.items.push({p,off:lm[1].length,len:1,v:lm[2].charCodeAt(0)-96}); } }
+  });
+  for(const [n,groups] of bySec){
+    if(!secNums.has(n))continue;
+    for(const g of groups){
+      const vs=g.items.map(x=>x.v);
+      if(vs.length<2&&vs[0]===1)continue;
+      let inc=true; for(let i=1;i<vs.length;i++) if(vs[i]<=vs[i-1]) inc=false;
+      if(!inc||vs[0]!==1){ out.failed.push(`section ${n}: the ${num?'subsection':'paragraph'} markers ${g.items.map(x=>'('+(num?x.v:String.fromCharCode(96+x.v))+')').join(' ')} are not in an order this tool can renumber`); continue; }
+      if(vs.every((v,i)=>v===i+1))continue;
+      g.items.forEach((x,i)=>{ if(x.v!==i+1) setRange(x.p,x.off,x.off+x.len,num?String(i+1):String.fromCharCode(97+i)); });
+      if(!out.changed.includes(n)) out.changed.push(n);
+    }
+  }
+  if(out.changed.length&&P.some(p=>/\b(?:subsections?|paragraphs?|subdivisions?)\s*\(/i.test(txt(p))))
+    out.notes.push('References in the text to subsections or paragraphs by number (for example \u201csubsection (3) of this section\u201d) were not changed when they were renumbered; check them.');
+  return out;
 }
 
 /* ---------- a stack of amendments, applied in order to the Original ----------
    docs: [{model,name}]. Replacement amendments become the current text; instruction and floor amendments edit it. */
 function applyStack(base,docs){
-  const infos=docs.map(d=>({d,i:amendInfo(d.model)})), ids=new Set(infos.map(x=>x.i.id)), steps=[], warns=[], failed=[], unsupported=[], mismatch=[];
+  const infos=docs.map(d=>({d,i:amendInfo(d.model)})), ids=new Set(infos.map(x=>x.i.id)), steps=[], warns=[], failed=[], unsupported=[], mismatch=[], notes=[];
   /* order: an amendment comes after the one it amends */
   const left=infos.slice(), ordered=[];
   while(left.length){
@@ -940,9 +1045,9 @@ function applyStack(base,docs){
     const ops=group.flatMap(g=>g.i.ops), un=group.flatMap(g=>g.i.unsupported.map(t=>({id:g.i.id,text:t})));
     const r=applyOps(cur,ops); cur=r.model;
     steps.push({id:group.map(g=>g.i.id).join(' + '),desc:r.applied});
-    r.failed.forEach(f=>failed.push({id:i.id,...f})); un.forEach(u=>unsupported.push(u));
+    r.failed.forEach(f=>failed.push({id:i.id,...f})); un.forEach(u=>unsupported.push(u)); r.notes.forEach(n=>{if(!notes.includes(n))notes.push(n);});
   }
-  return {model:cur,steps,warns,failed,unsupported,mismatch,changed:cur!==base};
+  return {model:cur,steps,warns,failed,unsupported,mismatch,notes,changed:cur!==base};
 }
 
 /* ---------- what to compare ----------
@@ -965,12 +1070,16 @@ function planCompare(O,Ns){
   }
   if(!st.changed){
     const why=[...st.failed.map(f=>`\u201c${clip(f.text,80)}\u201d (${f.why})`),...st.unsupported.map(u=>`\u201c${clip(u.text,80)}\u201d (not understood)`)];
-    plan.block='None of the amendment instructions could be applied to the Original'+(why.length?': '+why.join('; ')+'.':'.')+' Only instructions of the form strike / insert / strike and insert after or before quoted words at a page and line, and \u201cStrike section N\u201d, are applied so far.'; return plan;
+    plan.block='None of the amendment instructions could be applied to the Original'+(why.length?': '+why.join('; ')+'.':'.')+' Only instructions of the form strike / insert / strike and insert after or before quoted words at a page and line, \u201cStrike section N\u201d and \u201cRenumber the remaining \u2026 accordingly\u201d are applied so far.'; return plan;
   }
   plan.new=st.model;
   plan.notes.push('The Revised side is the Original with these applied, in order: '+st.steps.map(s=>`${s.id} (${s.desc.length===1&&/^replaces/.test(s.desc[0])?'replaces the text':s.desc.length+' instruction'+(s.desc.length===1?'':'s')})`).join('; ')+'. Page and line numbers on the Revised side are rebuilt as if the amendments were adopted; sections are not renumbered.');
   for(const f of st.failed) plan.warns.push(`Not applied: \u201c${clip(f.text,100)}\u201d (${f.why}).`);
-  for(const u of st.unsupported) plan.warns.push(`Not applied, instruction not understood${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d.`);
+  for(const u of st.unsupported){
+    const op=/^Correct\s+the\s+operative\s+date\b/i.test(u.text);
+    plan.warns.push(op?`Not applied${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d (it does not say what the date becomes).`:`Not applied, instruction not understood${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d.`);
+  }
+  for(const n of st.notes) plan.warns.push(n);
   for(const w of st.warns) plan.warns.push(w);
   return plan;
 }
@@ -1000,7 +1109,7 @@ function renumberSections(paras){
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
-const APP_VERSION='dev';
+const APP_VERSION='1c1b52e \u00b7 2026-11-30';
 const docs={old:null,news:[]};            /* {name,size,model,pages,warns[],lay} ; the Revised slot holds one or several files */
 let result=null;
 
@@ -1070,7 +1179,7 @@ function keepSet(sec){
 function renderSec(sec,side,full,more){
   const keep=full?null:keepSet(sec), frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null, skipped=0, lastSkipEl=null;
   const ell=n=>{const b=el('button','more','\u2026 '+n+' more word'+(n===1?'':'s')+' \u2026'); b.title='Show the whole section'; b.onclick=more; return b;};
-  const gapEls=ids=>ids.forEach(id=>{const g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
+  const gapEls=ids=>ids.forEach(id=>{const k=result.hunks[id]&&result.hunks[id].kind,g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=k==='movein'?'Text was moved here in the revised draft':k==='moveout'?'Text that stood here in the original was moved elsewhere':side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
   const flushSkip=()=>{ if(skipped&&lastSkipEl){lastSkipEl.replaceWith(ell(skipped));} skipped=0; lastSkipEl=null; };
   for(let ti=0;ti<sec.toks.length;ti++){
     const t=sec.toks[ti];
@@ -1133,7 +1242,7 @@ function renderRows(){
 }
 
 /* changes: the list on the right, and the order used by Next / Previous */
-const KIND={replace:'Replaced',insert:'Inserted',delete:'Deleted',split:'Paragraph split',join:'Paragraphs joined'};
+const KIND={replace:'Replaced',insert:'Inserted',delete:'Deleted',split:'Paragraph split',join:'Paragraphs joined',movein:'Passage moved'};
 let items=[], cur=-1;
 function trunc(s,n){return s.length>n?s.slice(0,n-1)+'\u2026':s;}
 function buildItems(){
@@ -1152,8 +1261,10 @@ function buildItems(){
     if(r.kind==='moved')add(r,'mov','Section moved',`${r.old.label} is now ${r.new.label}`,{row:r.n});
     if(r.renum)ren.push(r);
     for(const h of byRow.get(r.n)){
-      const where=h.oldAt||h.newAt||'', both=h.oldAt&&h.newAt&&h.oldAt!==h.newAt?`Old: ${h.oldAt} \u00b7 New: ${h.newAt}`:where;
-      const det=h.kind==='replace'?`\u201c${trunc(h.del,60)}\u201d \u2192 \u201c${trunc(h.ins,60)}\u201d`:h.kind==='insert'?`+ \u201c${trunc(h.ins,80)}\u201d`:h.kind==='delete'?`\u2212 \u201c${trunc(h.del,80)}\u201d`:'';
+      if(h.kind==='moveout')continue;                                  /* a move is listed once, at the place it moved to */
+      let where=h.oldAt||h.newAt||'', both=h.oldAt&&h.newAt&&h.oldAt!==h.newAt?`Old: ${h.oldAt} \u00b7 New: ${h.newAt}`:where;
+      if(h.kind==='movein'){const o=result.hunks[h.pair], ro=result.rows[o.row]; both=`Old: ${o.oldAt} \u00b7 New: ${h.newAt}`; if(o.row!==h.row)h.from=(ro.old||ro.new).label;}
+      const det=h.kind==='movein'?`\u201c${trunc(h.ins,80)}\u201d${h.from?' (from '+h.from.replace(/\.$/,'')+')':''}`:h.kind==='replace'?`\u201c${trunc(h.del,60)}\u201d \u2192 \u201c${trunc(h.ins,60)}\u201d`:h.kind==='insert'?`+ \u201c${trunc(h.ins,80)}\u201d`:h.kind==='delete'?`\u2212 \u201c${trunc(h.del,80)}\u201d`:'';
       const b=el('button','chg '+h.kind); b.appendChild(el('span','ck',KIND[h.kind]+' \u00b7 '+name));
       if(det)b.appendChild(el('span','cd',det)); b.appendChild(el('span','cw',both));
       const k=items.length; b.onclick=()=>go(k); list.appendChild(b); items.push({target:{h:h.id},btn:b});
@@ -1176,7 +1287,7 @@ function go(k){
   const e=targetEl(items[cur].target); if(!e)return;
   e.scrollIntoView({block:'center',behavior:'smooth'});
   document.querySelectorAll('.flash').forEach(x=>x.classList.remove('flash'));
-  const t=items[cur].target; const els=t.h!=null?document.querySelectorAll(`#rows [data-h="${t.h}"]`):[e];
+  const t=items[cur].target, pr=t.h!=null&&result.hunks[t.h]&&result.hunks[t.h].pair; const els=t.h!=null?document.querySelectorAll(`#rows [data-h="${t.h}"]${pr!=null?`,#rows [data-h="${pr}"]`:''}`):[e];
   els.forEach(x=>{x.classList.remove('flash');void x.offsetWidth;x.classList.add('flash');});
   items[cur].btn.scrollIntoView({block:'nearest'});
 }
@@ -1186,7 +1297,7 @@ function renderStats(){
   const s=result.stats, b=$('stats'); b.textContent='';
   const t=s.total+s.renumbered; 
   b.appendChild(el('span','total',t?`${s.total} change${s.total===1?'':'s'}`:'No differences'));
-  for(const [k,l,c] of [['replace','replaced','rep'],['insert','inserted','ins'],['delete','deleted','del'],['added','section added|sections added','ins'],['removed','section removed|sections removed','del'],['moved','section moved|sections moved','mov'],['renumbered','section renumbered|sections renumbered','ren'],['split','paragraph split|paragraph splits','mov'],['join','paragraph join|paragraph joins','mov']])
+  for(const [k,l,c] of [['replace','replaced','rep'],['insert','inserted','ins'],['delete','deleted','del'],['added','section added|sections added','ins'],['removed','section removed|sections removed','del'],['moved','section moved|sections moved','mov'],['renumbered','section renumbered|sections renumbered','ren'],['pmoved','passage moved|passages moved','mov'],['split','paragraph split|paragraph splits','mov'],['join','paragraph join|paragraph joins','mov']])
     if(s[k])b.appendChild(stat(l.includes('|')?l.split('|')[s[k]===1?0:1]:l,s[k],c));
 }
 
@@ -1251,7 +1362,7 @@ function wire(){
   $('showAll').onchange=e=>$('rows').classList.toggle('all-open',e.target.checked);
   $('prev').onclick=()=>go(cur<0?items.length-1:cur-1); $('next').onclick=()=>go(cur+1);
   addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button,select,textarea')&&e.key!=='j'&&e.key!=='k')return; if(e.metaKey||e.ctrlKey||e.altKey)return; if(e.key==='j')go(cur+1); else if(e.key==='k')go(cur<0?items.length-1:cur-1);});
-  document.addEventListener('mouseover',e=>{const m=e.target.closest&&e.target.closest('[data-h]'); document.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')); if(m)document.querySelectorAll(`[data-h="${m.dataset.h}"]`).forEach(x=>x.classList.add('hot'));});
+  document.addEventListener('mouseover',e=>{const m=e.target.closest&&e.target.closest('[data-h]'); document.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')); if(m){const pr=result&&result.hunks[m.dataset.h]&&result.hunks[m.dataset.h].pair; document.querySelectorAll(`[data-h="${m.dataset.h}"]${pr!=null?`,[data-h="${pr}"]`:''}`).forEach(x=>x.classList.add('hot'));}});
   $('ver').textContent=APP_VERSION==='dev'?'':' \u00b7 version '+APP_VERSION;
   refresh();
 }
