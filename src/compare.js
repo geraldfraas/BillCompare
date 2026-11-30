@@ -173,6 +173,49 @@ function applyRefMap(sec,map){
     a=b-1;
   }
 }
+/* A passage that was deleted in one place and inserted, word for word, in another is a move, not a delete and an insert. Only a pure
+   delete and a pure insert with the same words (at least MOVE_MIN of them, so a repeated phrase is not taken for one) are paired; a
+   passage that was moved and also edited still shows as a delete and an insert. The two ends may be in the same section or in different
+   sections. Each hunk keeps its own id; they point at each other through `pair`. */
+const MOVE_MIN=8;
+/* Same words in the same order and the same punctuation marks, wherever the marks fall: the word diff may attach a sentence's closing
+   period to the text before or after the passage, so ".(2) The department ... receipt" is the same passage as "(2) The department ... receipt.". */
+const WORD=/[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*/g;
+const moveKey=s=>(s.toLowerCase().match(WORD)||[]).join(' ')+'|'+(s.match(/[,;:.]/g)||[]).sort().join('');
+const wordsIn=s=>(s.match(WORD)||[]).length;
+function pairMoves(hunks,loc){
+  const byKey=new Map();                                            /* words of each long pure insert -> the inserts with those words, in order */
+  for(const h of hunks) if(h.kind==='insert'&&wordsIn(h.ins)>=MOVE_MIN){const k=moveKey(h.ins); if(!byKey.has(k))byKey.set(k,[]); byKey.get(k).push(h);}
+  for(const d of hunks){
+    if(d.kind!=='delete'||wordsIn(d.del)<MOVE_MIN)continue;
+    const cands=(byKey.get(moveKey(d.del))||[]).filter(h=>h.kind==='insert'),i=cands.find(h=>h.row===d.row)||cands[0];
+    if(!i)continue;d.kind='moveout';i.kind='movein';d.pair=i.id;i.pair=d.id;
+    for(const k of d._d)d._so.toks[k].st='mov';
+    for(const k of i._a)i._sn.toks[k].st='mov';
+    slideEdge(d,d._so,d._sn,d._d,'_an',loc);slideEdge(i,i._sn,i._so,i._a,'_ao',loc);
+  }
+  for(const h of hunks){delete h._d;delete h._a;delete h._so;delete h._sn;delete h._ao;delete h._an;}
+}
+/* The word diff may start a moved passage with the period that really ends the text before it (and leave the passage's own closing period
+   unmarked). While the first marked token is a lone punctuation mark equal to the unmarked token right after the passage, the two are
+   interchangeable: slide the passage one token to the right, so the mark, the words and the page and line all describe the passage itself.
+   S: the side the passage is on; T: the other side, where the gap marker for it sits after eff index h[gKey]. */
+function slideEdge(h,S,T,toks,gKey,loc){
+  const text=ix=>ix.filter(k=>!S.toks[k].brk).map((k,n)=>(n&&S.toks[k].sp?' ':'')+S.toks[k].t).join('');
+  let t=toks.slice(),slid=false;
+  for(;;){
+    const first=S.toks[t[0]],pos=S.eff.indexOf(t[t.length-1]),nx=pos>=0?S.eff[pos+1]:null,nt=nx!=null?S.toks[nx]:null,gi=h[gKey],tn=T.eff[gi+1];
+    if(!first||!nt||nt.st||first.brk||!isPunct(first.t)||first.t!==nt.t||tn==null)break;
+    delete first.st;delete first.h;nt.st='mov';nt.h=h.id;
+    const own=gi>=0?T.toks[T.eff[gi]]:null,arr=own?own.gaps:T.gapsStart;
+    if(arr&&arr.includes(h.id))arr.splice(arr.indexOf(h.id),1);
+    const nt2=T.toks[tn];(nt2.gaps||(nt2.gaps=[])).push(h.id);
+    h[gKey]=gi+1;t=t.slice(1).concat(nx);slid=true;
+  }
+  if(!slid)return;
+  const here=loc(S,t[0]),there=h[gKey]>=0?'after '+loc(T,T.eff[h[gKey]]):null;
+  if(h.kind==='movein'){h.ins=text(t);h.newAt=here;h.oldAt=there;}else{h.del=text(t);h.oldAt=here;h.newAt=there;}
+}
 function compareDocs(mo,mn,opts){
   opts=opts||{};const ro=replacementInfo(mo),rn=replacementInfo(mn),replace=!!(ro||rn),notes=[];
   if(replace){const r=rn||ro,a=rn?mn:mo,b=rn?mo:mn;notes.push(`${docIdOf(a)} replaces the text of ${docIdOf(b)} (\u201c${r.instr.replace(/^\d+\.\s*/,'').replace(/:\s*$/,'')}\u201d). The comparison starts at Section 1; the bill\u2019s cover and summary are not compared.`);}
@@ -192,7 +235,7 @@ function compareDocs(mo,mn,opts){
       const oldAt=d.length?loc(so,d[0]):(h.afterO>=0?'after '+loc(so,so.eff[h.afterO]):null),newAt=a.length?loc(sn,a[0]):(h.afterN>=0?'after '+loc(sn,sn.eff[h.afterN]):null);
       const gap=(sec,ix)=>{const t=ix>=0?sec.toks[sec.eff[ix]]:null;if(t)(t.gaps||(t.gaps=[])).push(id);else(sec.gapsStart||(sec.gapsStart=[])).push(id);};
       if(!d.length)gap(so,h.afterO);if(!a.length)gap(sn,h.afterN);
-      hunks.push({id,row:row.n,kind,oldAt,newAt,del:text(d,so),ins:text(a,sn)});row.hunks.push(id);h=null;
+      hunks.push({id,row:row.n,kind,oldAt,newAt,del:text(d,so),ins:text(a,sn),_d:d,_a:a,_so:so,_sn:sn,_ao:h.afterO,_an:h.afterN});row.hunks.push(id);h=null;
     };
     while(i<A.length||j<B.length){if(i<A.length&&map[i]<0){cur().del.push(i);i++;}else if(j<B.length&&!inB[j]){cur().ins.push(j);j++;}else{flush();lastO=i;lastN=j;i++;j++;}}flush();
   };
@@ -202,10 +245,11 @@ function compareDocs(mo,mn,opts){
     const p=byNew.get(j);if(!p){mkRow('added',null,sn);return;}if(p.kind!=='moved')emitOld(p.i);
     const so=O[p.i],row=mkRow(p.kind==='moved'?'moved':'pair',so,sn,{sim:p.sim});row.renum=so.num!=null&&sn.num!=null&&so.num!==sn.num;row.replaced=p.kind==='replaced';diffPair(so,sn,row);if(p.kind!=='moved')oi=Math.max(oi,p.i+1);
   });emitOld(O.length);
+  pairMoves(hunks,loc);
   for(const r of rows)r.changed=r.kind==='added'||r.kind==='removed'||r.kind==='moved'||r.kind==='stub'||r.hunks.length>0||!!r.renum;
   const count=k=>hunks.filter(h=>h.kind===k).length;
-  const stats={replace:count('replace'),insert:count('insert'),delete:count('delete'),split:count('split'),join:count('join'),added:rows.filter(r=>r.kind==='added').length,removed:rows.filter(r=>r.kind==='removed').length,moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,unchanged:rows.filter(r=>!r.changed).length};
-  stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.added+stats.removed+stats.moved;
+  const stats={replace:count('replace'),insert:count('insert'),delete:count('delete'),split:count('split'),join:count('join'),pmoved:count('movein'),added:rows.filter(r=>r.kind==='added').length,removed:rows.filter(r=>r.kind==='removed').length,moved:rows.filter(r=>r.kind==='moved').length,renumbered:rows.filter(r=>r.renum).length,unchanged:rows.filter(r=>!r.changed).length};
+  stats.total=stats.replace+stats.insert+stats.delete+stats.split+stats.join+stats.pmoved+stats.added+stats.removed+stats.moved;
   return {rows,hunks,stats,notes,replace,extra:Math.max(ro?ro.other:0,rn?rn.other:0)};
 }
 const docIdOf=m=>m.docType==='amendment'?((m.running[0]||'The amendment')):(m.running[0]||'The bill');

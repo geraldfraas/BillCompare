@@ -27,11 +27,20 @@ function amendInfo(m){
   for(const p of m.paras){const t=qnorm(paraText(p)).replace(/\s+/g,' ').trim(); if(/^\d+\.\s/.test(t)) parseInstr(t.replace(/^\d+\.\s*/,''),info);}
   return info;
 }
+const FIXWORD=new Set(['the','and','internal','cross','cross-reference','cross-references','reference','references','repealer']);
 const secList=txt=>{const out=[]; for(const part of txt.replace(/\band\b/gi,',').split(',')){const r=part.trim().match(/^(\d+)(?:\s*to\s*(\d+))?$/i); if(!r)return null; for(let n=+r[1];n<=+(r[2]||r[1]);n++)out.push(n);} return out;};
 function parseInstr(t,info){
   let m=t.match(/^Strike\s+sections?\s+([\d,\s]+(?:(?:and|to)\s*\d+[\d,\s]*)*?)\.?$/i), ns=m&&secList(m[1].replace(/\s*\.$/,''));
   if(ns){info.ops.push({op:'strikeSections',nums:ns,text:t});return;}
-  if(/^Renumber\s+the\s+remaining\s+sections(?:\s+and\s+correct\s+(?:the\s+)?(?:internal\s+)?(?:cross[- ]?)?references)?\s+accordingly\.?$/i.test(t)){info.ops.push({op:'renumber',text:t});return;}
+  m=t.match(/^Renumber\s+the\s+remaining\s+(sections|subsections|paragraphs|subdivisions)((?:\s+and\s+correct\s+[A-Za-z\- ]+?)?)\s+accordingly\.?$/i);
+  if(m){
+    /* what may follow "and correct": references, cross-references, internal references, the repealer */
+    const ok=m[2].replace(/\s+and\s+correct\s+/i,' ').split(/\s+/).filter(Boolean).every(w=>FIXWORD.has(w.toLowerCase()));
+    if(!ok){info.unsupported.push(t);return;}
+    const level=m[1].toLowerCase(), repealer=/repealer/i.test(m[2]);
+    info.ops.push(level==='sections'?{op:'renumber',repealer,text:t}:{op:'renumberLevel',level,repealer,text:t});
+    return;
+  }
   m=t.match(/^On page (\d+),\s*lines?\s*(\d+)(?:\s*[-–]\s*(\d+))?(?:\s+through\s+page\s+(\d+),\s*line\s+(\d+))?,?\s*([\s\S]*)$/i);
   if(m){
     const loc={p1:+m[1],l1:+m[2],p2:m[4]?+m[4]:+m[1],l2:m[5]?+m[5]:(m[3]?+m[3]:+m[2])}, r=m[6].trim(); let x;
@@ -90,9 +99,10 @@ function spliceRuns(p,start,end,ins){
 function applyOps(P,ops){
   const LM=lineMap(P), texts=P.paras.map(paraText), applied=[], failed=[], edits=[], drop=new Set();
   const secAt=[]; let cur=null; P.paras.forEach((p,i)=>{const h=i&&qnorm(texts[i]).trim().match(HEAD); if(h)cur=+h[1]; secAt.push(cur);});
-  let renumber=null;
+  let renumber=null; const levelOps=[], notes=[];
   for(const o of ops){
     if(o.op==='renumber'){renumber=o;continue;}
+    if(o.op==='renumberLevel'){levelOps.push(o);continue;}
     if(o.op==='strikeSections'){
       const have=new Set(secAt.filter(x=>x!=null)), miss=o.nums.filter(n=>!have.has(n));
       if(miss.length){failed.push({text:o.text,why:`section${miss.length===1?'':'s'} ${miss.join(', ')} not found`});continue;}
@@ -139,14 +149,65 @@ function applyOps(P,ops){
     if(e.clean){const p=paras[e.para]; const t=paraText(p).replace(/ {2,}(?! )/g,m=>m).replace(/(?<=[^.]) {2,}/g,' ').replace(/ +([,;:.])/g,'$1'); if(t!==paraText(p)) p.runs=[{t,b:false,u:false,s:false,r:false}];}
   }
   let out=paras.filter((p,i)=>!drop.has(i));
-  if(renumber){out=renumberSections(out); applied.push(renumber.text.replace(/\.$/,''));}
-  return {model:{...P,paras:out},applied,failed};
+  /* "Renumber the remaining subsections/paragraphs accordingly": only the sections this pass changed, and before the sections themselves
+     are renumbered (the section numbers used here are the ones in the text being amended) */
+  const touched=new Set(edits.map(e=>secAt[e.para]).filter(x=>x!=null));
+  for(const o of levelOps){
+    if(!touched.size){failed.push({text:o.text,why:'no section was changed by the instructions before it, so it is not clear which section to renumber'});continue;}
+    const r=renumberLevel(out,touched,o.level); out=r.paras;
+    r.failed.forEach(why=>failed.push({text:o.text,why}));
+    if(!r.failed.length) applied.push(o.text.replace(/\.$/,'')+(r.changed.length?` (${o.level} of section ${r.changed.join(', ')})`:' (the numbering was already in order)'));
+    r.notes.forEach(n=>notes.push(n));
+    if(o.repealer) notes.push('The repealer (the list of sections repealed) is not changed by this tool; check it against the sections that were changed.');
+  }
+  if(renumber){out=renumberSections(out); applied.push(renumber.text.replace(/\.$/,''));
+    if(renumber.repealer) notes.push('The repealer (the list of sections repealed) is not changed by this tool; check it against the sections that were changed.');}
+  return {model:{...P,paras:out},applied,failed,notes};
+}
+
+/* Renumber the leading "(1)", "(2)" ... (subsections) or "(a)", "(b)" ... (paragraphs) of the sections in `secNums` so that they run in
+   order again after one was struck. Conservative: a section is renumbered only when its markers are strictly increasing and start at
+   (1) or (a); anything else is reported and left alone. References inside the text ("subsection (3) of this section") are NOT changed,
+   and the result says so. Paragraph markers restart under each subsection. Subdivisions "(i)" are not handled (roman numerals cannot be
+   told from the letter i). */
+function renumberLevel(paras,secNums,level){
+  const out={paras:paras.map(p=>({style:p.style,runs:p.runs.map(r=>({...r}))})),changed:[],failed:[],notes:[]};
+  if(level==='subdivisions'){out.failed.push('subdivisions (i), (ii) ... are not renumbered by this tool');return out;}
+  const num=level==='subsections', P=out.paras, txt=p=>paraText(p).replace(/ /g,' ');
+  /* the first marker of a section usually follows the section heading or the statute number on the same line: "Sec. 3. (1)", "77-2716. (1)" */
+  const LEAD=String.raw`^(\s*(?:(?:(?:Section|Sec\.)\s*\d+\.\s*)|(?:\d+-\d[\d,]*(?:\.\d+)?\.\s+))?\()`;
+  const NUM=new RegExp(LEAD+String.raw`(\d+)(\)\s)`), LET=new RegExp(LEAD+String.raw`([a-z])(\)\s)`);
+  let sec=null; const bySec=new Map();                        /* section number -> list of runs of markers [{p,off,len,v}] */
+  let group=null;
+  P.forEach((p,i)=>{
+    const t=txt(p), h=i&&qnorm(t).trim().match(HEAD);
+    if(h){sec=+h[1]; bySec.set(sec,[]); group=null;}
+    if(sec==null||!secNums.has(sec))return;
+    const nm=t.match(NUM);
+    if(nm){ if(num){ if(!group||group.kind!=='n'){group={kind:'n',items:[]}; bySec.get(sec).push(group);} group.items.push({p,off:nm[1].length,len:nm[2].length,v:+nm[2]}); } else group=null; return; }
+    if(!num){ const lm=t.match(LET); if(lm){ if(!group)group={kind:'l',items:[]},bySec.get(sec).push(group); group.items.push({p,off:lm[1].length,len:1,v:lm[2].charCodeAt(0)-96}); } }
+  });
+  for(const [n,groups] of bySec){
+    if(!secNums.has(n))continue;
+    for(const g of groups){
+      const vs=g.items.map(x=>x.v);
+      if(vs.length<2&&vs[0]===1)continue;
+      let inc=true; for(let i=1;i<vs.length;i++) if(vs[i]<=vs[i-1]) inc=false;
+      if(!inc||vs[0]!==1){ out.failed.push(`section ${n}: the ${num?'subsection':'paragraph'} markers ${g.items.map(x=>'('+(num?x.v:String.fromCharCode(96+x.v))+')').join(' ')} are not in an order this tool can renumber`); continue; }
+      if(vs.every((v,i)=>v===i+1))continue;
+      g.items.forEach((x,i)=>{ if(x.v!==i+1) setRange(x.p,x.off,x.off+x.len,num?String(i+1):String.fromCharCode(97+i)); });
+      if(!out.changed.includes(n)) out.changed.push(n);
+    }
+  }
+  if(out.changed.length&&P.some(p=>/\b(?:subsections?|paragraphs?|subdivisions?)\s*\(/i.test(txt(p))))
+    out.notes.push('References in the text to subsections or paragraphs by number (for example “subsection (3) of this section”) were not changed when they were renumbered; check them.');
+  return out;
 }
 
 /* ---------- a stack of amendments, applied in order to the Original ----------
    docs: [{model,name}]. Replacement amendments become the current text; instruction and floor amendments edit it. */
 function applyStack(base,docs){
-  const infos=docs.map(d=>({d,i:amendInfo(d.model)})), ids=new Set(infos.map(x=>x.i.id)), steps=[], warns=[], failed=[], unsupported=[], mismatch=[];
+  const infos=docs.map(d=>({d,i:amendInfo(d.model)})), ids=new Set(infos.map(x=>x.i.id)), steps=[], warns=[], failed=[], unsupported=[], mismatch=[], notes=[];
   /* order: an amendment comes after the one it amends */
   const left=infos.slice(), ordered=[];
   while(left.length){
@@ -163,9 +224,9 @@ function applyStack(base,docs){
     const ops=group.flatMap(g=>g.i.ops), un=group.flatMap(g=>g.i.unsupported.map(t=>({id:g.i.id,text:t})));
     const r=applyOps(cur,ops); cur=r.model;
     steps.push({id:group.map(g=>g.i.id).join(' + '),desc:r.applied});
-    r.failed.forEach(f=>failed.push({id:i.id,...f})); un.forEach(u=>unsupported.push(u));
+    r.failed.forEach(f=>failed.push({id:i.id,...f})); un.forEach(u=>unsupported.push(u)); r.notes.forEach(n=>{if(!notes.includes(n))notes.push(n);});
   }
-  return {model:cur,steps,warns,failed,unsupported,mismatch,changed:cur!==base};
+  return {model:cur,steps,warns,failed,unsupported,mismatch,notes,changed:cur!==base};
 }
 
 /* ---------- what to compare ----------
@@ -188,12 +249,16 @@ function planCompare(O,Ns){
   }
   if(!st.changed){
     const why=[...st.failed.map(f=>`\u201c${clip(f.text,80)}\u201d (${f.why})`),...st.unsupported.map(u=>`\u201c${clip(u.text,80)}\u201d (not understood)`)];
-    plan.block='None of the amendment instructions could be applied to the Original'+(why.length?': '+why.join('; ')+'.':'.')+' Only instructions of the form strike / insert / strike and insert after or before quoted words at a page and line, and \u201cStrike section N\u201d, are applied so far.'; return plan;
+    plan.block='None of the amendment instructions could be applied to the Original'+(why.length?': '+why.join('; ')+'.':'.')+' Only instructions of the form strike / insert / strike and insert after or before quoted words at a page and line, \u201cStrike section N\u201d and \u201cRenumber the remaining \u2026 accordingly\u201d are applied so far.'; return plan;
   }
   plan.new=st.model;
   plan.notes.push('The Revised side is the Original with these applied, in order: '+st.steps.map(s=>`${s.id} (${s.desc.length===1&&/^replaces/.test(s.desc[0])?'replaces the text':s.desc.length+' instruction'+(s.desc.length===1?'':'s')})`).join('; ')+'. Page and line numbers on the Revised side are rebuilt as if the amendments were adopted; sections are not renumbered.');
   for(const f of st.failed) plan.warns.push(`Not applied: \u201c${clip(f.text,100)}\u201d (${f.why}).`);
-  for(const u of st.unsupported) plan.warns.push(`Not applied, instruction not understood${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d.`);
+  for(const u of st.unsupported){
+    const op=/^Correct\s+the\s+operative\s+date\b/i.test(u.text);
+    plan.warns.push(op?`Not applied${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d (it does not say what the date becomes).`:`Not applied, instruction not understood${u.id?' in '+u.id:''}: \u201c${clip(u.text,100)}\u201d.`);
+  }
+  for(const n of st.notes) plan.warns.push(n);
   for(const w of st.warns) plan.warns.push(w);
   return plan;
 }

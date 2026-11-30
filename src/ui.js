@@ -71,7 +71,7 @@ function keepSet(sec){
 function renderSec(sec,side,full,more){
   const keep=full?null:keepSet(sec), frag=document.createDocumentFragment(); let p=null, para=-1, mark=null, markH=null, skipped=0, lastSkipEl=null;
   const ell=n=>{const b=el('button','more','\u2026 '+n+' more word'+(n===1?'':'s')+' \u2026'); b.title='Show the whole section'; b.onclick=more; return b;};
-  const gapEls=ids=>ids.forEach(id=>{const g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
+  const gapEls=ids=>ids.forEach(id=>{const k=result.hunks[id]&&result.hunks[id].kind,g=el('span','gap '+(side==='old'?'ins':'del'));g.dataset.h=id;g.title=k==='movein'?'Text was moved here in the revised draft':k==='moveout'?'Text that stood here in the original was moved elsewhere':side==='old'?'Text was added here':'Text was removed here';p.appendChild(g);});
   const flushSkip=()=>{ if(skipped&&lastSkipEl){lastSkipEl.replaceWith(ell(skipped));} skipped=0; lastSkipEl=null; };
   for(let ti=0;ti<sec.toks.length;ti++){
     const t=sec.toks[ti];
@@ -134,7 +134,7 @@ function renderRows(){
 }
 
 /* changes: the list on the right, and the order used by Next / Previous */
-const KIND={replace:'Replaced',insert:'Inserted',delete:'Deleted',split:'Paragraph split',join:'Paragraphs joined'};
+const KIND={replace:'Replaced',insert:'Inserted',delete:'Deleted',split:'Paragraph split',join:'Paragraphs joined',movein:'Passage moved'};
 let items=[], cur=-1;
 function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
 function buildItems(){
@@ -153,8 +153,10 @@ function buildItems(){
     if(r.kind==='moved')add(r,'mov','Section moved',`${r.old.label} is now ${r.new.label}`,{row:r.n});
     if(r.renum)ren.push(r);
     for(const h of byRow.get(r.n)){
-      const where=h.oldAt||h.newAt||'', both=h.oldAt&&h.newAt&&h.oldAt!==h.newAt?`Old: ${h.oldAt} · New: ${h.newAt}`:where;
-      const det=h.kind==='replace'?`“${trunc(h.del,60)}” → “${trunc(h.ins,60)}”`:h.kind==='insert'?`+ “${trunc(h.ins,80)}”`:h.kind==='delete'?`− “${trunc(h.del,80)}”`:'';
+      if(h.kind==='moveout')continue;                                  /* a move is listed once, at the place it moved to */
+      let where=h.oldAt||h.newAt||'', both=h.oldAt&&h.newAt&&h.oldAt!==h.newAt?`Old: ${h.oldAt} · New: ${h.newAt}`:where;
+      if(h.kind==='movein'){const o=result.hunks[h.pair], ro=result.rows[o.row]; both=`Old: ${o.oldAt} · New: ${h.newAt}`; if(o.row!==h.row)h.from=(ro.old||ro.new).label;}
+      const det=h.kind==='movein'?`“${trunc(h.ins,80)}”${h.from?' (from '+h.from.replace(/\.$/,'')+')':''}`:h.kind==='replace'?`“${trunc(h.del,60)}” → “${trunc(h.ins,60)}”`:h.kind==='insert'?`+ “${trunc(h.ins,80)}”`:h.kind==='delete'?`− “${trunc(h.del,80)}”`:'';
       const b=el('button','chg '+h.kind); b.appendChild(el('span','ck',KIND[h.kind]+' · '+name));
       if(det)b.appendChild(el('span','cd',det)); b.appendChild(el('span','cw',both));
       const k=items.length; b.onclick=()=>go(k); list.appendChild(b); items.push({target:{h:h.id},btn:b});
@@ -177,7 +179,7 @@ function go(k){
   const e=targetEl(items[cur].target); if(!e)return;
   e.scrollIntoView({block:'center',behavior:'smooth'});
   document.querySelectorAll('.flash').forEach(x=>x.classList.remove('flash'));
-  const t=items[cur].target; const els=t.h!=null?document.querySelectorAll(`#rows [data-h="${t.h}"]`):[e];
+  const t=items[cur].target, pr=t.h!=null&&result.hunks[t.h]&&result.hunks[t.h].pair; const els=t.h!=null?document.querySelectorAll(`#rows [data-h="${t.h}"]${pr!=null?`,#rows [data-h="${pr}"]`:''}`):[e];
   els.forEach(x=>{x.classList.remove('flash');void x.offsetWidth;x.classList.add('flash');});
   items[cur].btn.scrollIntoView({block:'nearest'});
 }
@@ -187,7 +189,7 @@ function renderStats(){
   const s=result.stats, b=$('stats'); b.textContent='';
   const t=s.total+s.renumbered; 
   b.appendChild(el('span','total',t?`${s.total} change${s.total===1?'':'s'}`:'No differences'));
-  for(const [k,l,c] of [['replace','replaced','rep'],['insert','inserted','ins'],['delete','deleted','del'],['added','section added|sections added','ins'],['removed','section removed|sections removed','del'],['moved','section moved|sections moved','mov'],['renumbered','section renumbered|sections renumbered','ren'],['split','paragraph split|paragraph splits','mov'],['join','paragraph join|paragraph joins','mov']])
+  for(const [k,l,c] of [['replace','replaced','rep'],['insert','inserted','ins'],['delete','deleted','del'],['added','section added|sections added','ins'],['removed','section removed|sections removed','del'],['moved','section moved|sections moved','mov'],['renumbered','section renumbered|sections renumbered','ren'],['pmoved','passage moved|passages moved','mov'],['split','paragraph split|paragraph splits','mov'],['join','paragraph join|paragraph joins','mov']])
     if(s[k])b.appendChild(stat(l.includes('|')?l.split('|')[s[k]===1?0:1]:l,s[k],c));
 }
 
@@ -252,7 +254,7 @@ function wire(){
   $('showAll').onchange=e=>$('rows').classList.toggle('all-open',e.target.checked);
   $('prev').onclick=()=>go(cur<0?items.length-1:cur-1); $('next').onclick=()=>go(cur+1);
   addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,button,select,textarea')&&e.key!=='j'&&e.key!=='k')return; if(e.metaKey||e.ctrlKey||e.altKey)return; if(e.key==='j')go(cur+1); else if(e.key==='k')go(cur<0?items.length-1:cur-1);});
-  document.addEventListener('mouseover',e=>{const m=e.target.closest&&e.target.closest('[data-h]'); document.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')); if(m)document.querySelectorAll(`[data-h="${m.dataset.h}"]`).forEach(x=>x.classList.add('hot'));});
+  document.addEventListener('mouseover',e=>{const m=e.target.closest&&e.target.closest('[data-h]'); document.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')); if(m){const pr=result&&result.hunks[m.dataset.h]&&result.hunks[m.dataset.h].pair; document.querySelectorAll(`[data-h="${m.dataset.h}"]${pr!=null?`,[data-h="${pr}"]`:''}`).forEach(x=>x.classList.add('hot'));}});
   $('ver').textContent=APP_VERSION==='dev'?'':' · version '+APP_VERSION;
   refresh();
 }

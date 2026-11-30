@@ -16,7 +16,7 @@ Drop the original draft in "Original (old)" and the later draft in "Revised (new
 - Running headers, `-n-` page numbers and margin line numbers are excluded. A change page attached to an opened PDF is ignored.
 - Sections ("Section 1.", "Sec. 2.") are matched by content, not position, so an inserted section does not make every later one differ. A section whose number changed is reported as renumbered. Internal references that end in "of this act" ("Sections 1 to 6 of this act") follow the renumbering, so they are not false differences.
 - In a long changed section only each change and the sentence before and after it are shown; click "more words" or tick "Show whole changed sections" for the rest.
-- A section that kept its words but moved is reported as moved. A paragraph split or join is one marker and does not flag the words around it.
+- A section that kept its words but moved is reported as moved. A passage of eight words or more that was deleted in one place and inserted word for word in another (inside a section, or from one section to another) is reported once as a moved passage, in amber, not as a delete and an insert; a passage that was moved and also edited still shows as a delete and an insert. A paragraph split or join is one marker and does not flag the words around it.
 - Standard language is ignored by default (checkbox "Ignore standard language"): the cover page, the bill summary ("A BILL FOR AN ACT ...") and the enacting clause ("Be it enacted ..."). Untick it to compare them too.
 - Page and line numbers come from rebuilding the pagination exactly as the drafting system lays it out (see `src/layout.js`). Each loaded file is checked against its own PDF (lines per page); a mismatch shows a warning.
 
@@ -28,10 +28,11 @@ Put the text being amended in Original (a bill, or an earlier amendment) and the
 - If an amendment's parent is not loaded (AM1024 amends AM701), the tool says which file to add. Instructions it cannot find or does not understand are listed under "Not applied", never guessed. The Revised side's page and line numbers are rebuilt as if the amendments were adopted.
 
 ## Not done yet
-- Amendment instructions other than the ones listed above (for example renumbering subsections or paragraphs, or "Correct the operative date").
-- Moves of single paragraphs inside a section: they show as a delete and an insert.
-- Output as drafter notations (`strike "x" and insert "y."`). NERedliner's `changeList` has the notation wording and can be added.
+- "Correct the operative date": reported under "Not applied" (it does not say what the date becomes). Needs a sample amendment that uses it to see what it carries.
+- Renumbering subdivisions (i), (ii) ..., and correcting the repealer or in-text references to renumbered subsections.
+- Moves of a passage that was also edited, and moves of fewer than eight words: they show as a delete and an insert.
+- Output as drafter notations (`strike "x" and insert "y."`): not built. The owner's notes say drafter notations are not wanted (see CLAUDE.md); NERedliner's `changeList` has the wording if that changes.
 - Resolutions and other document types may read wrong; ask for samples.
 
 ## Tests
-`node tests/instructions.test.mjs` (amendment instruction forms), `node tests/chain.test.mjs` (LB933 chain), `node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.
+`node tests/moves.test.mjs` (moved passages) and `node tests/renumber.test.mjs` (renumbering subsections, paragraphs and sections), which use small synthetic bills built by `tests/synth.mjs` and need no PDFs; `node tests/instructions.test.mjs` (amendment instruction forms), `node tests/chain.test.mjs` (LB933 chain), `node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.
