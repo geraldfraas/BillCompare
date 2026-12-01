@@ -61,7 +61,9 @@ def index_html(app):
     assert body.count("const APP_VERSION='dev';") == 1
     body = body.replace("const APP_VERSION='dev';", "const APP_VERSION=%r;" % version().replace("'", ""), 1)
     page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">' + title +
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta name="description" content="Compare two drafts of a bill, or see what an amendment changes, side by side. '
+            'It runs entirely in your browser; your PDFs are never uploaded.">' + title +
             "<style>" + RESET + "</style></head><body>\n" + body.rstrip() + "\n</body></html>\n")
     return ascii_safe(page)
 
