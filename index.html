@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill Compare</title><style>html{box-sizing:border-box}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Compare two drafts of a bill, or see what an amendment changes, side by side. It runs entirely in your browser; your PDFs are never uploaded."><title>Bill Compare - compare bill drafts and amendments</title><style>html{box-sizing:border-box}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <style>
 :root{--bg:#f3f4f6;--panel:#fff;--line:#d5d9e0;--fg:#1a2230;--muted:#5b6676;--accent:#1f4e8c;--accent-fg:#fff;
   --del-bg:#fbd9d9;--del-fg:#7a1212;--ins-bg:#d3efd9;--ins-fg:#0f5a26;--mov:#7a4f00;--mov-bg:#fbeccb;--hatch:#eceef2;--warn-bg:#fff4d6;--warn-line:#e2b93b;--err:#a11;--flash:#ffe38a}
@@ -129,7 +129,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
     <div id="rows"></div>
     <aside aria-label="Changes"><h2>Changes</h2><div id="chgList"></div></aside>
   </main>
-  <footer>Your PDFs and edits stay in this browser; nothing is uploaded.<span id="ver"></span></footer>
+  <footer>Your PDFs and edits stay in this browser; nothing is uploaded. Bill Compare is made by Gerald Fraas; <a href="https://github.com/geraldfraas/billcompare" rel="noopener">source code on GitHub</a>.<span id="ver"></span></footer>
 </div>
 <script>
 /* Reused from NERedliner (app.html), unchanged. */
@@ -1000,7 +1000,7 @@ function renumberSections(paras){
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
-const APP_VERSION='dev';
+const APP_VERSION='bb4f792 \u00b7 2026-11-30';
 const docs={old:null,news:[]};            /* {name,size,model,pages,warns[],lay} ; the Revised slot holds one or several files */
 let result=null;
 
