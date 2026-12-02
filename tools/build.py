@@ -63,7 +63,8 @@ def index_html(app):
     page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="description" content="Compare two drafts of a bill, or see what an amendment changes, side by side. '
-            'It runs entirely in your browser; your PDFs are never uploaded.">' + title +
+            'It runs entirely in your browser; your PDFs are never uploaded.">'
+            '<meta name="google-site-verification" content="dykJOqxsf8AYA2GyGEf6jFjUCoUlD28qBhCLuat1qf0">' + title +
             "<style>" + RESET + "</style></head><body>\n" + body.rstrip() + "\n</body></html>\n")
     return ascii_safe(page)
 
