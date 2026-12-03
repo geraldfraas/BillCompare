@@ -1,6 +1,6 @@
 # Bill Compare: notes for Claude
 
-Owner: Gerald Fraas, Nebraska State Legislature. Browser tool: two bill-draft PDFs in, differences out. Separate repo from NERedliner (geraldfraas/NE-Redliner), whose PDF reader, layout and word diff it reuses.
+Browser tool: two bill-draft PDFs in, differences out. Separate repo from NERedliner (geraldfraas/NE-Redliner), whose PDF reader, layout and word diff it reuses.
 
 ## Rules from the owner
 - Single self-contained HTML file, runs in the browser, nothing uploaded, no CDN or npm dependencies (the reader is written from scratch).
