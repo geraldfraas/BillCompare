@@ -39,3 +39,11 @@ Page 1 rule (11/29/2026): the enacting clause ends its page wherever it lands, n
 
 ## Layout of the code
 `src/layout.js`, `reader.js`, `model.js`, `myers.js`: copied from NERedliner, keep unchanged except the enacting-clause break in `layout.js` (above). `compare.js`: `docSections` (model to sections and tokens), `matchSections` (weighted LCS on Dice similarity, then moves, then one-to-one rewrites), `compareDocs` (word diff per matched pair, hunks, stats). `amend.js`, `plain.js`: amendments (above). `ui.js`, `template.html`: the page. `tools/build.py` builds app.html and index.html.
+
+## Hosting (12/2/2026)
+- Live at https://compare.cameronstoolkit.com/ (GitHub Pages, branch `main`, domain set by the `CNAME` file in the repo root). Share only this address. The old geraldfraas.github.io/BillCompare/ redirects here.
+- Why it moved: Chrome flagged the shared host geraldfraas.github.io as a deceptive site (11/30). Google's Search Console showed no sample pages and no issue on cameronstoolkit.com. A review of the old host was requested 12/2 and was still pending then; do not resubmit while pending. A flag on the new domain would mean a page's content is the trigger.
+- DNS is at Cloudflare, every record "DNS only" (grey cloud), because the proxy breaks GitHub's HTTPS certificate. Keep the TXT records for GitHub Pages and Search Console. Search Console has a Domain property for cameronstoolkit.com.
+- Added 12/2 so the page reads as legitimate to scanners: a descriptive title, a meta description (both set in `tools/build.py`) and a "made by Gerald Fraas" footer. Keep them. The owner still does not want a "not official" disclaimer.
+- Keep `google37260fda5930d257.html` in the repo root (it verifies the old github.io Search Console property).
+- The branch `claude/moved-passages-and-renumbering` is deliberately not merged yet. The owner wants to wait a few days to see the new domain stay clean first.
