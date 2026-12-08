@@ -14,6 +14,20 @@ import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 ORDER = ["layout.js", "reader.js", "model.js", "myers.js", "compare.js", "plain.js", "amend.js", "ui.js"]
+GTM_HEAD = """<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-58H94WWH');</script>
+<!-- End Google Tag Manager -->
+"""
+GTM_BODY = """<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-58H94WWH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+"""
+
 RESET = ("html{box-sizing:border-box}body{margin:0;padding:0}img{max-width:100%}"
          "[hidden]:not([hidden=until-found i]){display:none!important}")
 
@@ -60,12 +74,12 @@ def index_html(app):
     body = re.sub(r'<meta name="claude:viewport-fit-sides"[^>]*>\s*', "", body)
     assert body.count("const APP_VERSION='dev';") == 1
     body = body.replace("const APP_VERSION='dev';", "const APP_VERSION=%r;" % version().replace("'", ""), 1)
-    page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+    page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n' + GTM_HEAD +
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="description" content="Compare two drafts of a bill, or see what an amendment changes, side by side. '
             'It runs entirely in your browser; your PDFs are never uploaded.">'
             '<meta name="google-site-verification" content="dykJOqxsf8AYA2GyGEf6jFjUCoUlD28qBhCLuat1qf0">' + title +
-            "<style>" + RESET + "</style></head><body>\n" + body.rstrip() + "\n</body></html>\n")
+            "<style>" + RESET + "</style></head><body>\n" + GTM_BODY + body.rstrip() + "\n</body></html>\n")
     return ascii_safe(page)
 
 if __name__ == "__main__":

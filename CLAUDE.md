@@ -47,3 +47,6 @@ Page 1 rule (11/29/2026): the enacting clause ends its page wherever it lands, n
 - Added 12/2 so the page reads as legitimate to scanners: a descriptive title, a meta description (both set in `tools/build.py`) and a "part of Cameron's Toolkit" footer. Keep them. The owner wants his own name kept off the pages (12/2), so do not add it back. The owner still does not want a "not official" disclaimer.
 - Keep `google37260fda5930d257.html` in the repo root (it verifies the old github.io Search Console property).
 - The branch `claude/moved-passages-and-renumbering` is deliberately not merged yet. The owner wants to wait a few days to see the new domain stay clean first.
+
+## Analytics (12/8/2026)
+The owner asked for Google Tag Manager (GTM-58H94WWH) on every live page. The build script adds it to `index.html` only, not `app.html`.
