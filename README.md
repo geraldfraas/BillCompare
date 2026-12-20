@@ -30,8 +30,10 @@ Put the text being amended in Original (a bill, or an earlier amendment) and the
 ## Not done yet
 - Amendment instructions other than the ones listed above (for example renumbering subsections or paragraphs, or "Correct the operative date").
 - Moves of single paragraphs inside a section: they show as a delete and an insert.
-- Output as drafter notations (`strike "x" and insert "y."`). NERedliner's `changeList` has the notation wording and can be added.
 - Resolutions and other document types may read wrong; ask for samples.
+
+## Not planned
+- Output as drafter notations (`strike "x" and insert "y."`). Bill Compare is for lobbyists and legislative staff who want to see what changed, so it shows changes side by side in plain wording. NERedliner is the tool that writes drafter notations.
 
 ## Tests
 `node tests/instructions.test.mjs` (amendment instruction forms), `node tests/chain.test.mjs` (LB933 chain), `node tests/replacement.test.mjs` (AM2477 and LB1212 in `$BILLS2`), `node tests/engine.test.mjs` (engine, needs `LB966.pdf` and the redline in `$BILLS`, default `/mnt/user-data/uploads`), `node tests/e2e.mjs` (Chromium via Playwright), `node tests/perf.mjs`. The PDFs themselves are not in the repo.
