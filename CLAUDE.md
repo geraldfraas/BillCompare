@@ -50,3 +50,6 @@ Page 1 rule (11/29/2026): the enacting clause ends its page wherever it lands, n
 
 ## Analytics (12/8/2026)
 The owner asked for Google Tag Manager (GTM-58H94WWH) on every live page. The build script adds it to `index.html` only, not `app.html`.
+
+## Contact and Ko-fi (12/20/2026)
+At the owner's request `tools/build.py` also adds (to `index.html` only, right after the page footer, `FOOT_ACTIONS`) a "Contact" link (mailto:developer@cameronstoolkit.com, subject "Bill Compare"; Cloudflare Email Routing forwards it to the owner) and the Ko-fi donation widget (script from storage.ko-fi.com, page id K7R42CSOQA, button text "Appropriate Some Funds"). Hidden when printing. The Ko-fi script is a second outside script after GTM. Version stamp note: the stamp is the last commit touching `src/` or `tools/build.py`, so after committing a build.py change, rebuild and commit `index.html` again.

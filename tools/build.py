@@ -28,6 +28,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 """
 
+# Contact link and Ko-fi button, added to index.html only (like GTM), right after the page footer.
+FOOT_ACTIONS = """<!-- Contact and Ko-fi -->
+<style>.toolkit-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:12px 0 24px}.toolkit-actions a.contact{display:inline-block;background:var(--panel,#fff);color:var(--fg,#1a2230);border:1px solid var(--line,#d5d9e0);border-radius:8px;padding:7px 14px;font-size:14px;line-height:20px;text-decoration:none}.toolkit-actions a.contact:hover{border-color:var(--accent,#1f4e8c)}@media print{.toolkit-actions{display:none}}</style>
+<div class="toolkit-actions">
+<a class="contact" href="mailto:developer@cameronstoolkit.com?subject=Bill%20Compare">Contact</a>
+<script type='text/javascript' src='https://storage.ko-fi.com/cdn/widget/Widget_2.js'></script><script type='text/javascript'>kofiwidget2.init('Appropriate Some Funds', '#72a4f2', 'K7R42CSOQA');kofiwidget2.draw();</script>
+</div>
+"""
+
 RESET = ("html{box-sizing:border-box}body{margin:0;padding:0}img{max-width:100%}"
          "[hidden]:not([hidden=until-found i]){display:none!important}")
 
@@ -72,6 +81,8 @@ def index_html(app):
     m = re.match(r"\s*(<title>.*?</title>)\s*", app, re.S)
     title, body = m.group(1), app[m.end():]
     body = re.sub(r'<meta name="claude:viewport-fit-sides"[^>]*>\s*', "", body)
+    assert body.count("</footer>") == 1
+    body = body.replace("</footer>", "</footer>\n" + FOOT_ACTIONS.rstrip(), 1)
     assert body.count("const APP_VERSION='dev';") == 1
     body = body.replace("const APP_VERSION='dev';", "const APP_VERSION=%r;" % version().replace("'", ""), 1)
     page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n' + GTM_HEAD +
