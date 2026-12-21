@@ -141,7 +141,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
     <div id="rows"></div>
     <aside aria-label="Changes"><h2>Changes</h2><div id="chgList"></div></aside>
   </main>
-  <footer>Your PDFs and edits stay in this browser; nothing is uploaded. Bill Compare is part of Cameron's Toolkit; <a href="https://github.com/geraldfraas/billcompare" rel="noopener">source code on GitHub</a>.<span id="ver"></span></footer>
+  <footer>Your PDFs and edits stay in this browser; nothing is uploaded. Bill Compare is part of <a href="https://cameronstoolkit.com/">Cameron's Toolkit</a>; <a href="https://github.com/geraldfraas/billcompare" rel="noopener">source code on GitHub</a>.<span id="ver"></span></footer>
 <!-- Contact and Ko-fi -->
 <style>.toolkit-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:12px 0 24px}.toolkit-actions a.contact{display:inline-block;background:var(--panel,#fff);color:var(--fg,#1a2230);border:1px solid var(--line,#d5d9e0);border-radius:8px;padding:7px 14px;font-size:14px;line-height:20px;text-decoration:none}.toolkit-actions a.contact:hover{border-color:var(--accent,#1f4e8c)}@media print{.toolkit-actions{display:none}}</style>
 <div class="toolkit-actions">
@@ -1018,7 +1018,7 @@ function renumberSections(paras){
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
-const APP_VERSION='306c9b0 \u00b7 2026-12-20';
+const APP_VERSION='8036493 \u00b7 2026-12-21';
 const docs={old:null,news:[]};            /* {name,size,model,pages,warns[],lay} ; the Revised slot holds one or several files */
 let result=null;
 
