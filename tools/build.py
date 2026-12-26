@@ -86,7 +86,8 @@ def index_html(app):
     assert body.count("const APP_VERSION='dev';") == 1
     body = body.replace("const APP_VERSION='dev';", "const APP_VERSION=%r;" % version().replace("'", ""), 1)
     page = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n' + GTM_HEAD +
-            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cstyle%3Eg%7Bfill%3A%23303030%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bg%7Bfill%3A%23f2f2f2%7D%7D%3C/style%3E%3Cg%20transform%3D%27rotate%2814%2032%2032%29%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2729%27%20r%3D%276.5%27/%3E%3Ccircle%20cx%3D%2724%27%20cy%3D%2714.5%27%20r%3D%277%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2714.5%27%20r%3D%277%27/%3E%3Ccircle%20cx%3D%2752%27%20cy%3D%2729%27%20r%3D%276.5%27/%3E%3Cpath%20d%3D%27M32%2029c-9%200-17%207-17%2015%200%205.5%203.5%208%207.5%208%203.5%200%205.500-2.500%209.500-2.500s6%202.500%209.500%202.500c4%200%207.500-2.500%207.500-8%200-8-8-15-17-15z%27/%3E%3C/g%3E%3C/svg%3E">\n' +
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="description" content="Compare two drafts of a bill, or see what an amendment changes, side by side. '
             'It runs entirely in your browser; your PDFs are never uploaded.">'
             '<meta name="google-site-verification" content="dykJOqxsf8AYA2GyGEf6jFjUCoUlD28qBhCLuat1qf0">' + title +
