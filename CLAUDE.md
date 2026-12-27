@@ -15,7 +15,7 @@ Not drafters. The tool is for lobbyists and legislative staff who want to unders
 Only Chromium can be run in the build sandbox (Firefox, WebKit not installed, no network). Edge is Chromium. Checked in Chromium: light, dark, phone, tablet, small window, reduced motion, no horizontal scroll. Needs DecompressionStream and color-mix: Chrome/Edge 111+, Firefox 113+, Safari 16.4+; an older browser gets a message instead of a broken page. Not yet seen in real Firefox or Safari.
 
 ## Reading view (11/29/2026)
-A "How to read this page" panel (details element, open until the first comparison) explains loading, colors, sections, context, Not applied, in plain words for staff and lobbyists. No "not official" disclaimer, by the owner's decision.
+A "How to read this page" panel (details element, closed by default since 12/27 at the owner's approval) explains loading, colors, sections, context, Not applied, in plain words for staff and lobbyists. No "not official" disclaimer, by the owner's decision.
 A long changed section shows each change with the sentence before and after it (at most 40 words either side; `keepSet` in ui.js); the rest is a "... N more words ..." button that opens the whole section, and the toolbar has "Show whole changed sections". Short sections, mostly-changed sections and added/removed sections are always shown whole.
 
 ## Decisions (11/6/2026)
@@ -53,3 +53,6 @@ The owner asked for Google Tag Manager (GTM-58H94WWH) on every live page. The bu
 
 ## Contact and Ko-fi (12/20/2026)
 At the owner's request `tools/build.py` also adds (to `index.html` only, right after the page footer, `FOOT_ACTIONS`) a "Contact" link (mailto:developer@cameronstoolkit.com, subject "Bill Compare"; Cloudflare Email Routing forwards it to the owner) and an "Appropriate Some Funds" button, centered. Hidden when printing. The Ko-fi button is a PLAIN LINK to https://ko-fi.com/K7R42CSOQA. Do NOT use Ko-fi's widget script on this page: an outside script can read the loaded bill drafts, and the owner's rule (12/20) is that the donation button must not run code on pages with confidential information. Version stamp note: the stamp is the last commit touching `src/` or `tools/build.py`, so after committing a build.py change, rebuild and commit `index.html` again.
+
+## Shared look (12/27/2026)
+At the owner's approval the page uses the home page (Tactile) theme via the shared toolkit.css / toolkit.js (theme/), with one "Are You Sure?" pop-up style. Screen only; print is unchanged.

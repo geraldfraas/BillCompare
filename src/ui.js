@@ -218,7 +218,7 @@ function refresh(){
   const ready=docs.old&&docs.news.length;
   $('swap').disabled=!(docs.old||docs.news.length)||docs.news.length>1; $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
   if(!ready){result=null; warnings(null); $('note').hidden=true;
-    $('hint').textContent=(!docs.old&&!docs.news.length)?'Add the original draft and the revised draft. They are compared as soon as both are in. To see what amendments do, put the bill or amendment being amended in Original and the amendment(s) in Revised.':`Add the ${docs.old?'revised (new)':'original (old)'} ${docs.old?'draft or amendment(s)':'draft'} to compare.`;
+    $('hint').textContent=(!docs.old&&!docs.news.length)?'Add a file to each box to compare.':`Add the ${docs.old?'revised (new)':'original (old)'} ${docs.old?'draft or amendment(s)':'draft'} to compare.`;
     return;}
   const blocked=m=>{result=null; warnings(null); $('note').hidden=true; $('work').hidden=true; $('bar').hidden=true; $('hint').hidden=false; $('hint').textContent=m;};
   let plan;
