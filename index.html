@@ -104,9 +104,9 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
 <div class="app">
   <header class="top">
     <h1>Bill Compare</h1>
-    <span class="sub">See what an amendment changes, or compare two drafts of the same bill. Differences are flagged word by word.</span>
+    <span class="sub">See what an amendment or new draft changes.</span>
   </header>
-  <details class="help" id="help" open>
+  <details class="help" id="help">
     <summary>How to read this page</summary>
     <div class="helpbody">
       <p><b>What to load.</b> Put the bill, or the amendment being changed, in <b>Original</b>. Put the amendment or amendments in <b>Revised</b>; you can add several at once, in any order. The page applies them to the Original and shows what changes. To compare two drafts of the same bill, load one in each box.</p>
@@ -1046,7 +1046,7 @@ function renumberSections(paras){
 /* ---------- page: two PDF slots, side-by-side view, change list ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
-const APP_VERSION='003cb13 \u00b7 2026-12-26';
+const APP_VERSION='6985209 \u00b7 2026-12-27';
 const docs={old:null,news:[]};            /* {name,size,model,pages,warns[],lay} ; the Revised slot holds one or several files */
 let result=null;
 
@@ -1263,7 +1263,7 @@ function refresh(){
   const ready=docs.old&&docs.news.length;
   $('swap').disabled=!(docs.old||docs.news.length)||docs.news.length>1; $('work').hidden=!ready; $('bar').hidden=!ready; $('hint').hidden=!!ready;
   if(!ready){result=null; warnings(null); $('note').hidden=true;
-    $('hint').textContent=(!docs.old&&!docs.news.length)?'Add the original draft and the revised draft. They are compared as soon as both are in. To see what amendments do, put the bill or amendment being amended in Original and the amendment(s) in Revised.':`Add the ${docs.old?'revised (new)':'original (old)'} ${docs.old?'draft or amendment(s)':'draft'} to compare.`;
+    $('hint').textContent=(!docs.old&&!docs.news.length)?'Add a file to each box to compare.':`Add the ${docs.old?'revised (new)':'original (old)'} ${docs.old?'draft or amendment(s)':'draft'} to compare.`;
     return;}
   const blocked=m=>{result=null; warnings(null); $('note').hidden=true; $('work').hidden=true; $('bar').hidden=true; $('hint').hidden=false; $('hint').textContent=m;};
   let plan;
