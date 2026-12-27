@@ -48,7 +48,7 @@ def git(*a):
         return None
 
 def version():
-    last = git("log", "-1", "--format=%h|%cs", "--", "src", "tools/build.py")
+    last = git("log", "-1", "--format=%h|%cs", "--", "src", "theme", "tools/build.py")
     if not last:
         return "dev"
     h, d = last.split("|")
@@ -60,7 +60,9 @@ def app_html():
     js = "\n".join((SRC / f).read_text(encoding="utf-8") for f in ORDER)
     if "</script" in js:
         sys.exit("a script contains '</script'")
-    return tpl.rstrip() + "\n<script>\n" + js + "</script>\n"
+    css, bar = [(ROOT / "theme" / f).read_text(encoding="utf-8") for f in ("toolkit.css", "toolkit.js")]
+    return (tpl.rstrip() + "\n<style>\n" + css + "</style>\n<script>\n" + js + "</script>\n" +
+            "<script>\n" + bar + "</script>\n")
 
 def ascii_safe(html):
     def js(s):
